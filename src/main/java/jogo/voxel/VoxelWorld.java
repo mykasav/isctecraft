@@ -11,6 +11,8 @@ import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
 import com.jme3.texture.Texture2D;
 import jogo.util.ProcTextures;
+import java.util.ArrayList;
+import java.util.List;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -29,6 +31,10 @@ public class VoxelWorld {
     private boolean wireframe = false; // Wireframe: Off by default
     private boolean culling = true;   // Culling: On by default
     private int groundHeight = 8; // baseline Y level
+
+    private final Map<Long, Integer> waterDistances = new HashMap<>();
+    private static final int MAX_WATER_SPREAD = 5;
+    private int waterDirection = 0;
 
     // Chunked world data
     private final int chunkSize = Chunk.SIZE;
@@ -52,6 +58,78 @@ public class VoxelWorld {
                 for (int cz = 0; cz < chunkCountZ; cz++)
                     chunks[cx][cy][cz] = new Chunk(cx, cy, cz);
         initMaterials();
+    }
+
+    private long getWaterKey(int x, int y, int z) {
+        return (((long) x) << 40)
+                | (((long) y) << 20)
+                | (long) z;
+    }
+
+    public void updateWaterPhysics() {
+        List<int[]> waterBlocks = new ArrayList<>();
+
+        for (int x = 0; x < sizeX; x++) {
+            for (int y = 0; y < sizeY; y++) {
+                for (int z = 0; z < sizeZ; z++) {
+                    if (getBlock(x, y, z) == VoxelPalette.WATER_ID) {
+                        waterBlocks.add(new int[]{x, y, z});
+                    }
+                }
+            }
+        }
+
+        int[][] directions = {
+                {1, 0},
+                {0, 1},
+                {-1, 0},
+                {0, -1}
+        };
+
+        for (int[] position : waterBlocks) {
+            int x = position[0];
+            int y = position[1];
+            int z = position[2];
+
+            if (getBlock(x, y, z) != VoxelPalette.WATER_ID) {
+                continue;
+            }
+
+            long key = getWaterKey(x, y, z);
+            int distance = waterDistances.getOrDefault(key, 0);
+
+            // Prioridade 1: descer.
+            if (y > 0 && getBlock(x, y - 1, z) == VoxelPalette.AIR_ID) {
+                setBlock(x, y - 1, z, VoxelPalette.WATER_ID);
+                waterDistances.put(getWaterKey(x, y - 1, z), distance);
+                continue;
+            }
+
+            // Limite da propagação horizontal.
+            if (distance >= MAX_WATER_SPREAD) {
+                continue;
+            }
+
+            // Prioridade 2: propagar horizontalmente.
+            for (int i = 0; i < 4; i++) {
+                int directionIndex = (waterDirection + i) % 4;
+
+                int nx = x + directions[directionIndex][0];
+                int nz = z + directions[directionIndex][1];
+
+                if (nx < 0 || nx >= sizeX || nz < 0 || nz >= sizeZ) {
+                    continue;
+                }
+
+                if (getBlock(nx, y, nz) == VoxelPalette.AIR_ID) {
+                    setBlock(nx, y, nz, VoxelPalette.WATER_ID);
+                    waterDistances.put(getWaterKey(nx, y, nz), distance + 1);
+                    break;
+                }
+            }
+        }
+
+        waterDirection = (waterDirection + 1) % 4;
     }
 
     // Helper to get chunk and local coordinates
@@ -102,15 +180,9 @@ public class VoxelWorld {
 
     //TODO this is where you'll generate your world
     public void generateLayers() {
-        //generate a 50x50 flat plane of grass centred on the world (for testing):
-        int size = 50;
-        int startX = sizeX / 2 - size / 2;
-        int startZ = sizeZ / 2 - size / 2;
-        for (int x = startX; x < startX + size; x++) {
-            for (int z = startZ; z < startZ + size; z++) {
-                setBlock(x, groundHeight, z, VoxelPalette.GRASS_ID);
-            }
-        }
+        //generate a SINGLE block under the player:
+        Vector3i pos = new Vector3i(getRecommendedSpawn());
+        setBlock(pos.x, pos.y, pos.z, VoxelPalette.GRASS_ID);
     }
 
     public int getTopSolidY(int x, int z) {
@@ -157,7 +229,7 @@ public class VoxelWorld {
             for (int cy = 0; cy < chunkCountY; cy++) {
                 for (int cz = 0; cz < chunkCountZ; cz++) {
                     Chunk chunk = chunks[cx][cy][cz];
-                    chunk.buildMesh(assetManager, palette);
+                    chunk.buildMesh(assetManager, palette, this);
                     node.attachChild(chunk.getNode());
                 }
             }
@@ -222,7 +294,7 @@ public class VoxelWorld {
         return Optional.empty();
     }
 
-    private boolean isSolid(int x, int y, int z) {
+    public boolean isSolid(int x, int y, int z) {
         if (!inBounds(x,y,z)) return false;
         return palette.get(getBlock(x, y, z)).isSolid();
     }
@@ -298,7 +370,7 @@ public class VoxelWorld {
                     Chunk chunk = chunks[cx][cy][cz];
                     if (chunk.isDirty()) {
                         System.out.println("Rebuilding chunk: " + cx + "," + cy + "," + cz);
-                        chunk.buildMesh(assetManager, palette);
+                        chunk.buildMesh(assetManager, palette, this);
                         chunk.updatePhysics(physicsSpace);
                         chunk.clearDirty();
                         rebuilt++;
@@ -332,6 +404,21 @@ public class VoxelWorld {
             this.x = (int) vec3f.x;
             this.y = (int) vec3f.y;
             this.z = (int) vec3f.z;
+        }
+    }
+
+    public void updateSandPhysics() {
+        for (int x = 0; x < sizeX; x++) {
+            for (int z = 0; z < sizeZ; z++) {
+                for (int y = 1; y < sizeY; y++) {
+                    if (getBlock(x, y, z) == VoxelPalette.SAND_ID) {
+                        if (getBlock(x, y - 1, z) == VoxelPalette.AIR_ID) {
+                            setBlock(x, y, z, VoxelPalette.AIR_ID);
+                            setBlock(x, y - 1, z, VoxelPalette.SAND_ID);
+                        }
+                    }
+                }
+            }
         }
     }
 }
