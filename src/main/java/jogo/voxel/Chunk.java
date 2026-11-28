@@ -11,6 +11,7 @@ import com.jme3.material.Material;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Mesh;
 import com.jme3.scene.Node;
+import jogo.framework.math.Vec3;
 
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -28,7 +29,10 @@ public class Chunk {
     private final Node node;
     private final Node collisionNode;
 
-    private boolean dirty = true;
+    private boolean dirty;
+    public void markDirty() {
+        dirty = true;
+    }
     private RigidBodyControl rigidBody;
 
     public Chunk(int chunkX, int chunkY, int chunkZ) {
@@ -49,13 +53,8 @@ public class Chunk {
         return vox[x][y][z];
     }
 
-    public void set(int x, int y, int z, byte id) {
-        vox[x][y][z] = id;
-    }
+    public void set(int x, int y, int z, byte id) { vox[x][y][z] = id; }
 
-    public void markDirty() {
-        dirty = true;
-    }
 
     public boolean isDirty() {
         return dirty;
@@ -90,6 +89,7 @@ public class Chunk {
             }
 
             byte id = (byte) i;
+            VoxelBlockType type = palette.get(id);
 
             EnumMap<MeshBuilder.Face, MeshBuilder> faceBuilders =
                     new EnumMap<>(MeshBuilder.Face.class);
@@ -98,6 +98,7 @@ public class Chunk {
 
                 MeshBuilder mb = new MeshBuilder();
 
+                // Randomize UVs apenas para o Dirt.
                 if (id == VoxelPalette.DIRT_ID) {
                     mb.setRandomizeUV(true);
                 }
@@ -108,7 +109,7 @@ public class Chunk {
             builders.put(id, faceBuilders);
         }
 
-        // Traverse all blocks in this chunk.
+        // Percorrer todos os voxels do Chunk.
         for (int x = 0; x < SIZE; x++) {
             for (int y = 0; y < SIZE; y++) {
                 for (int z = 0; z < SIZE; z++) {
@@ -165,6 +166,7 @@ public class Chunk {
                         faceBuilders.get(MeshBuilder.Face.NZ)
                                 .addVoxelFace(wx, wy, wz, MeshBuilder.Face.NZ);
                     }
+
                 }
             }
         }

@@ -21,18 +21,28 @@ public abstract class VoxelBlockType {
         return name;
     }
 
+    /**
+     * Indica se este bloco é fisicamente sólido.
+     */
     public boolean isSolid() {
         return true;
     }
 
+    /**
+     * Devolve o material padrão deste bloco.
+     */
     public abstract Material getMaterial(AssetManager assetManager);
 
-    // Material baseado na posição do bloco.
+    /**
+     * Devolve o material com base na posição do bloco.
+     */
     public Material getMaterial(AssetManager assetManager, Vec3 blockPos) {
         return getMaterial(assetManager);
     }
 
-    // Material baseado na face do bloco.
+    /**
+     * Devolve o material de uma face específica.
+     */
     public Material getMaterial(
             AssetManager assetManager,
             MeshBuilder.Face face
@@ -40,7 +50,9 @@ public abstract class VoxelBlockType {
         return getMaterial(assetManager);
     }
 
-    // Material baseado na face e na posição.
+    /**
+     * Devolve o material com base na face e na posição.
+     */
     public Material getMaterial(
             AssetManager assetManager,
             MeshBuilder.Face face,
@@ -49,6 +61,9 @@ public abstract class VoxelBlockType {
         return getMaterial(assetManager, face);
     }
 
+    /**
+     * Indica se a textura utiliza deslocamento aleatório de UV.
+     */
     public boolean hasRandomizedUV() {
         return true;
     }

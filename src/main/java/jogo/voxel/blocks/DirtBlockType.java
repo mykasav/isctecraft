@@ -14,10 +14,12 @@ import jogo.voxel.VoxelBlockType;
 
 public class DirtBlockType extends VoxelBlockType {
 
+    /** Cria o tipo de bloco terra. */
     public DirtBlockType() {
         super("dirt");
     }
 
+    /** Material castanho com variação de tons. */
     @Override
     public Material getMaterial(AssetManager assetManager) {
 
