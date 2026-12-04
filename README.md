@@ -18,7 +18,7 @@ gradlew.bat run
 
 No IntelliJ: *File → Open* na pasta do projeto, escolher o JDK 17+ e correr a tarefa Gradle `run`.
 
-Controlos: `Tab` captura o rato · `WASD` move · `Espaço` salta · `Shift` sprint · `E` interage · clique esquerdo parte bloco · `R` respawn · `L` modo de render · `Esc` sai.
+Controlos: `Tab` captura o rato · `WASD` move · `Espaço` salta · `Shift` sprint · `E` interage · clique esquerdo parte bloco · `R` respawn · `N` começa a noite já · `L` modo de render · `Esc` sai.
 
 ## Estrutura
 

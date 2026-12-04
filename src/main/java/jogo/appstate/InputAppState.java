@@ -21,6 +21,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private volatile boolean toggleShadingRequested;
     private volatile boolean respawnRequested;
     private volatile boolean interactRequested;
+    private volatile boolean skipDayRequested;
     private float mouseDX, mouseDY;
     private boolean mouseCaptured = true;
 
@@ -49,8 +50,10 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("Respawn", new KeyTrigger(KeyInput.KEY_R));
         // Interact (E)
         im.addMapping("Interact", new KeyTrigger(KeyInput.KEY_E));
+        // Skip day / start night now (N)
+        im.addMapping("SkipDay", new KeyTrigger(KeyInput.KEY_N));
 
-        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact");
+        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay");
         im.addListener(this, "MouseX+", "MouseX-", "MouseY+", "MouseY-");
     }
 
@@ -72,6 +75,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.deleteMapping("ToggleShading");
         im.deleteMapping("Respawn");
         im.deleteMapping("Interact");
+        im.deleteMapping("SkipDay");
         im.removeListener(this);
     }
 
@@ -111,6 +115,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
             }
             case "Interact" -> {
                 if (isPressed && mouseCaptured) interactRequested = true;
+            }
+            case "SkipDay" -> {
+                if (isPressed) skipDayRequested = true;
             }
         }
     }
@@ -163,6 +170,12 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public boolean consumeInteractRequested() {
         boolean r = interactRequested;
         interactRequested = false;
+        return r;
+    }
+
+    public boolean consumeSkipDayRequested() {
+        boolean r = skipDayRequested;
+        skipDayRequested = false;
         return r;
     }
 

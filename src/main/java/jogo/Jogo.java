@@ -13,7 +13,9 @@ import jogo.appstate.HudAppState;
 import jogo.appstate.RenderAppState;
 import jogo.appstate.InteractionAppState;
 import jogo.appstate.GameLogicAppState;
+import jogo.appstate.CicloDiaNoiteAppState;
 import jogo.engine.GameRegistry;
+import jogo.gameobject.ciclo.GestorFases;
 import jogo.gameobject.character.NpcTeste;
 import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.StoneItem;
@@ -77,6 +79,10 @@ public class Jogo extends SimpleApplication {
         stateManager.attach(new GameLogicAppState(registry));
         stateManager.attach(new InteractionAppState(rootNode, cam, input, renderIndex, world));
 
+        // Ciclo dia/noite: o gestor (camada de jogo) decide a fase, o AppState trata das luzes e do céu
+        GestorFases gestorFases = new GestorFases();
+        stateManager.attach(new CicloDiaNoiteAppState(gestorFases, world, input));
+
         // Demo objects
         // Chest chest = new Chest();
         // chest.setPosition(26.5f, world.getRecommendedSpawnPosition().y - 2f, 26.5f);
@@ -99,8 +105,8 @@ public class Jogo extends SimpleApplication {
             System.out.println("SSAO not available (effects module missing?): " + e.getMessage());
         }
 
-        // HUD (just a crosshair for now)
-        stateManager.attach(new HudAppState(guiNode, assetManager));
+        // HUD: crosshair + fase do dia/noite
+        stateManager.attach(new HudAppState(guiNode, assetManager, gestorFases));
     }
 
     @Override
