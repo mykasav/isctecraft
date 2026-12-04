@@ -7,7 +7,7 @@ package jogo.gameobject.item;
  * defensivas e estruturas para suportar os ataques noturnos.
  * </p>
  */
-public class StoneItem extends Item {
+public class StoneItem extends Item implements Stackable {
 
     /**
      * Quantidade de pedras nesta pilha de itens.
