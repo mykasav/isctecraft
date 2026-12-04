@@ -30,6 +30,13 @@ public class VoxelWorld {
     private boolean culling = true;   // Culling: On by default
     private int groundHeight = 8; // baseline Y level
 
+    // Geração do terreno
+    /** Lado (em blocos) da zona quadrada de terreno gerada no centro do mundo. */
+    public static final int TAMANHO_TERRENO = 128;
+    /** Quantos blocos de terra ficam entre a relva e a pedra. */
+    public static final int CAMADAS_TERRA = 3;
+    private long seed = 12345L;
+
     // Chunked world data
     private final int chunkSize = Chunk.SIZE;
     private final int chunkCountX, chunkCountY, chunkCountZ;
@@ -100,18 +107,37 @@ public class VoxelWorld {
 
     public Node getNode() { return node; }
 
-    //TODO this is where you'll generate your world
+    /**
+     * Gera o relevo (geração v1): heightmap com seed, em camadas.
+     * Em cada coluna: relva no topo, {@link #CAMADAS_TERRA} blocos de terra por baixo e pedra até ao fundo.
+     * Só se gera uma zona de {@link #TAMANHO_TERRENO} x {@link #TAMANHO_TERRENO} no centro do mundo.
+     */
     public void generateLayers() {
-        //generate a 50x50 flat plane of grass centred on the world (for testing):
-        int size = 50;
-        int startX = sizeX / 2 - size / 2;
-        int startZ = sizeZ / 2 - size / 2;
-        for (int x = startX; x < startX + size; x++) {
-            for (int z = startZ; z < startZ + size; z++) {
-                setBlock(x, groundHeight, z, VoxelPalette.GRASS_ID);
+        GeradorTerreno gerador = new GeradorTerreno(seed, sizeX, sizeZ);
+
+        int inicioX = sizeX / 2 - TAMANHO_TERRENO / 2;
+        int inicioZ = sizeZ / 2 - TAMANHO_TERRENO / 2;
+        for (int x = inicioX; x < inicioX + TAMANHO_TERRENO; x++) {
+            for (int z = inicioZ; z < inicioZ + TAMANHO_TERRENO; z++) {
+                int topo = Math.min(gerador.alturaEm(x, z), sizeY - 1);
+                for (int y = 0; y <= topo; y++) {
+                    if (y == topo) {
+                        setBlock(x, y, z, VoxelPalette.GRASS_ID);
+                    } else if (y >= topo - CAMADAS_TERRA) {
+                        setBlock(x, y, z, VoxelPalette.DIRT_ID);
+                    } else {
+                        setBlock(x, y, z, VoxelPalette.STONE_ID);
+                    }
+                }
             }
         }
     }
+
+    /** @return a seed usada para gerar o terreno */
+    public long getSeed() { return seed; }
+
+    /** Muda a seed. Só tem efeito se for chamado antes de {@link #generateLayers()}. */
+    public void setSeed(long seed) { this.seed = seed; }
 
     public int getTopSolidY(int x, int z) {
         if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ) return -1;
