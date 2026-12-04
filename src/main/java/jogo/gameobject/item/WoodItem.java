@@ -7,7 +7,7 @@ package jogo.gameobject.item;
  * defesas basicas e ferramentas para sobreviver as noites.
  * </p>
  */
-public class WoodItem extends Item {
+public class WoodItem extends Item implements Stackable {
 
     /**
      * Quantidade de unidades de madeira nesta pilha de itens.

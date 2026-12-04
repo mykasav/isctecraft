@@ -10,7 +10,7 @@ import com.jme3.scene.Spatial;
 import com.jme3.collision.CollisionResults;
 import jogo.engine.RenderIndex;
 import jogo.gameobject.GameObject;
-import jogo.gameobject.item.Item;
+import jogo.gameobject.Interactable;
 import jogo.voxel.VoxelWorld;
 
 public class InteractionAppState extends BaseAppState {
@@ -49,10 +49,10 @@ public class InteractionAppState extends BaseAppState {
         if (results.size() > 0) {
             Spatial hit = results.getClosestCollision().getGeometry();
             GameObject obj = findRegistered(hit);
-            if (obj instanceof Item item) {
-                item.onInteract();
-                System.out.println("Interacted with item: " + obj.getName());
-                return; // prefer item interaction if both are hit
+            if (obj instanceof Interactable interactable) {
+                interactable.onInteract();
+                System.out.println("Interacted with: " + obj.getName());
+                return; // prefer object interaction if both are hit
             }
         }
 
