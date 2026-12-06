@@ -3,24 +3,30 @@ package jogo;
 import com.jme3.app.SimpleApplication;
 import com.jme3.bullet.BulletAppState;
 import com.jme3.bullet.PhysicsSpace;
-import com.jme3.system.AppSettings;
 import com.jme3.math.ColorRGBA;
+import com.jme3.math.Vector3f;
 import com.jme3.post.FilterPostProcessor;
-import jogo.appstate.InputAppState;
-import jogo.appstate.PlayerAppState;
-import jogo.appstate.WorldAppState;
-import jogo.appstate.HudAppState;
-import jogo.appstate.RenderAppState;
-import jogo.appstate.InteractionAppState;
-import jogo.appstate.GameLogicAppState;
+import com.jme3.system.AppSettings;
 import jogo.appstate.CicloDiaNoiteAppState;
+import jogo.appstate.GameLogicAppState;
+import jogo.appstate.HudAppState;
+import jogo.appstate.InputAppState;
+import jogo.appstate.InteractionAppState;
+import jogo.appstate.PlayerAppState;
+import jogo.appstate.RenderAppState;
+import jogo.appstate.WorldAppState;
 import jogo.engine.GameRegistry;
-import jogo.gameobject.ciclo.GestorFases;
+import jogo.engine.RenderIndex;
 import jogo.gameobject.character.NpcTeste;
+import jogo.gameobject.character.Player;
+import jogo.gameobject.ciclo.Fase;
+import jogo.gameobject.ciclo.GestorFases;
 import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
-import jogo.engine.RenderIndex;
+import jogo.persistence.SaveData;
+import jogo.persistence.SaveException;
+import jogo.persistence.SaveManager;
 
 /**
  * Main application entry.
@@ -50,6 +56,10 @@ public class Jogo extends SimpleApplication {
     private BulletAppState bulletAppState;
     private WorldAppState world;
     private GameRegistry registry;
+    private InputAppState input;
+    private PlayerAppState playerAppState;
+    private GestorFases gestorFases;
+    private SaveManager saveManager;
     private boolean npcCriado = false;
 
     @Override
@@ -66,7 +76,7 @@ public class Jogo extends SimpleApplication {
         PhysicsSpace physicsSpace = bulletAppState.getPhysicsSpace();
 
         // AppStates (order matters a bit: input -> world -> render -> interaction -> player)
-        InputAppState input = new InputAppState();
+        input = new InputAppState();
         stateManager.attach(input);
 
         world = new WorldAppState(rootNode, assetManager, physicsSpace, cam, input);
@@ -80,16 +90,13 @@ public class Jogo extends SimpleApplication {
         stateManager.attach(new InteractionAppState(rootNode, cam, input, renderIndex, world));
 
         // Ciclo dia/noite: o gestor (camada de jogo) decide a fase, o AppState trata das luzes e do céu
-        GestorFases gestorFases = new GestorFases();
+        gestorFases = new GestorFases();
         stateManager.attach(new CicloDiaNoiteAppState(gestorFases, world, input));
 
-        // Demo objects
-        // Chest chest = new Chest();
-        // chest.setPosition(26.5f, world.getRecommendedSpawnPosition().y - 2f, 26.5f);
-        // registry.add(chest);
+        playerAppState = new PlayerAppState(rootNode, assetManager, cam, input, physicsSpace, world);
+        stateManager.attach(playerAppState);
 
-        PlayerAppState player = new PlayerAppState(rootNode, assetManager, cam, input, physicsSpace, world);
-        stateManager.attach(player);
+        saveManager = new SaveManager("saves/savegame.txt");
 
         // Post-processing: SSAO for subtle contact shadows
         try {
@@ -133,6 +140,33 @@ public class Jogo extends SimpleApplication {
             registry.add(stone);
 
             npcCriado = true;
+        }
+
+        if (input != null && input.consumeSaveRequested()) {
+            try {
+                Player p = playerAppState.getPlayer();
+                Vector3f pos = playerAppState.getPlayerWorldPosition();
+                p.setPosition(pos.x, pos.y, pos.z);
+                saveManager.guardarJogo(p, 0L, gestorFases.getNumero(),
+                        gestorFases.getFase().name(), gestorFases.getTempoNaFase(), 0);
+                System.out.println("[Save] Jogo guardado com sucesso em saves/savegame.txt");
+            } catch (SaveException e) {
+                System.err.println("[Save] Erro ao guardar: " + e.getMessage());
+            }
+        }
+
+        if (input != null && input.consumeLoadRequested()) {
+            try {
+                SaveData data = saveManager.carregarDados();
+                Player p = playerAppState.getPlayer();
+                saveManager.aplicarAoJogador(p, data);
+                playerAppState.teleportTo(new Vector3f(data.getPlayerX(), data.getPlayerY(), data.getPlayerZ()));
+                Fase faseCarregada = "NOITE".equalsIgnoreCase(data.getFase()) ? Fase.NOITE : Fase.DIA;
+                gestorFases.restaurarEstado(faseCarregada, data.getWave(), data.getTempoFase());
+                System.out.println("[Load] Jogo carregado com sucesso (wave " + data.getWave() + ", fase " + faseCarregada + ")");
+            } catch (SaveException e) {
+                System.err.println("[Load] Erro ao carregar save: " + e.getMessage());
+            }
         }
     }
 }

@@ -22,38 +22,34 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private volatile boolean respawnRequested;
     private volatile boolean interactRequested;
     private volatile boolean skipDayRequested;
+    private volatile boolean saveRequested;
+    private volatile boolean loadRequested;
     private float mouseDX, mouseDY;
     private boolean mouseCaptured = true;
 
     @Override
     protected void initialize(Application app) {
         var im = app.getInputManager();
-        // Movement keys
         im.addMapping("MoveForward", new KeyTrigger(KeyInput.KEY_W));
         im.addMapping("MoveBackward", new KeyTrigger(KeyInput.KEY_S));
         im.addMapping("MoveLeft", new KeyTrigger(KeyInput.KEY_A));
         im.addMapping("MoveRight", new KeyTrigger(KeyInput.KEY_D));
         im.addMapping("Jump", new KeyTrigger(KeyInput.KEY_SPACE));
         im.addMapping("Sprint", new KeyTrigger(KeyInput.KEY_LSHIFT));
-        // Mouse look
         im.addMapping("MouseX+", new MouseAxisTrigger(MouseInput.AXIS_X, false));
         im.addMapping("MouseX-", new MouseAxisTrigger(MouseInput.AXIS_X, true));
         im.addMapping("MouseY+", new MouseAxisTrigger(MouseInput.AXIS_Y, false));
         im.addMapping("MouseY-", new MouseAxisTrigger(MouseInput.AXIS_Y, true));
-        // Toggle capture (use TAB, ESC exits app by default)
         im.addMapping("ToggleMouse", new KeyTrigger(KeyInput.KEY_TAB));
-        // Break voxel (left mouse)
         im.addMapping("Break", new MouseButtonTrigger(com.jme3.input.MouseInput.BUTTON_LEFT));
-        // Toggle shading (L)
         im.addMapping("ToggleShading", new KeyTrigger(KeyInput.KEY_L));
-        // Respawn (R)
         im.addMapping("Respawn", new KeyTrigger(KeyInput.KEY_R));
-        // Interact (E)
         im.addMapping("Interact", new KeyTrigger(KeyInput.KEY_E));
-        // Skip day / start night now (N)
         im.addMapping("SkipDay", new KeyTrigger(KeyInput.KEY_N));
+        im.addMapping("SaveGame", new KeyTrigger(KeyInput.KEY_K));
+        im.addMapping("LoadGame", new KeyTrigger(KeyInput.KEY_P));
 
-        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay");
+        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame");
         im.addListener(this, "MouseX+", "MouseX-", "MouseY+", "MouseY-");
     }
 
@@ -76,6 +72,8 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.deleteMapping("Respawn");
         im.deleteMapping("Interact");
         im.deleteMapping("SkipDay");
+        im.deleteMapping("SaveGame");
+        im.deleteMapping("LoadGame");
         im.removeListener(this);
     }
 
@@ -119,6 +117,12 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
             case "SkipDay" -> {
                 if (isPressed) skipDayRequested = true;
             }
+            case "SaveGame" -> {
+                if (isPressed) saveRequested = true;
+            }
+            case "LoadGame" -> {
+                if (isPressed) loadRequested = true;
+            }
         }
     }
 
@@ -136,7 +140,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public Vector3f getMovementXZ() {
         float fb = (forward ? 1f : 0f) + (backward ? -1f : 0f);
         float lr = (right ? 1f : 0f) + (left ? -1f : 0f);
-        return new Vector3f(lr, 0f, -fb); // -fb so forward maps to -Z in JME default
+        return new Vector3f(lr, 0f, -fb);
     }
 
     public boolean isSprinting() {
@@ -179,6 +183,18 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         return r;
     }
 
+    public boolean consumeSaveRequested() {
+        boolean r = saveRequested;
+        saveRequested = false;
+        return r;
+    }
+
+    public boolean consumeLoadRequested() {
+        boolean r = loadRequested;
+        loadRequested = false;
+        return r;
+    }
+
     public Vector2f consumeMouseDelta() {
         Vector2f d = new Vector2f(mouseDX, mouseDY);
         mouseDX = 0f;
@@ -190,7 +206,6 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         this.mouseCaptured = captured;
         var im = getApplication().getInputManager();
         im.setCursorVisible(!captured);
-        // Clear accumulated deltas when switching state
         mouseDX = 0f;
         mouseDY = 0f;
     }
