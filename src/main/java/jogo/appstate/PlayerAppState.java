@@ -189,4 +189,20 @@ public class PlayerAppState extends BaseAppState {
             physicsSpace.add(characterControl);
         }
     }
+
+    public Player getPlayer() {
+        return player;
+    }
+
+    public Vector3f getPlayerWorldPosition() {
+        return playerNode != null ? playerNode.getWorldTranslation().clone() : spawnPosition.clone();
+    }
+
+    public void teleportTo(Vector3f pos) {
+        if (characterControl != null && pos != null) {
+            characterControl.setWalkDirection(Vector3f.ZERO);
+            characterControl.warp(pos);
+            applyViewToCamera();
+        }
+    }
 }

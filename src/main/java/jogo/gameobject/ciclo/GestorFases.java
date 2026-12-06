@@ -133,4 +133,21 @@ public class GestorFases implements Updatable {
     private float getDuracaoFase() {
         return fase == Fase.DIA ? duracaoDia : duracaoNoite;
     }
+    /** @return segundos decorridos na fase atual */
+    public float getTempoNaFase() {
+        return tempoNaFase;
+    }
+
+    /**
+     * Restaura o estado do ciclo dia/noite a partir de um save.
+     *
+     * @param fase        fase a aplicar (DIA ou NOITE)
+     * @param numero      numero do dia/noite (>= 1)
+     * @param tempoNaFase tempo decorrido na fase (>= 0)
+     */
+    public void restaurarEstado(Fase fase, int numero, float tempoNaFase) {
+        this.fase = (fase != null) ? fase : Fase.DIA;
+        this.numero = Math.max(1, numero);
+        this.tempoNaFase = Math.max(0f, tempoNaFase);
+    }
 }
