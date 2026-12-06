@@ -1,0 +1,53 @@
+@startuml
+skinparam classAttributeIconSize 0
+
+abstract class GameObject
+interface Updatable
+
+abstract class Character extends GameObject implements Updatable
+class Player extends Character
+class NpcTeste extends Character
+
+abstract class Item extends GameObject
+class HealthPotion extends Item
+class StoneItem extends Item
+class WoodItem extends Item
+
+enum Fase
+interface OuvinteFases
+class GestorFases implements Updatable {
+  - faseAtual : Fase
+}
+GestorFases --> Fase
+GestorFases --> OuvinteFases
+
+class Inventory {
+  - items : List<Item>
+}
+class InventoryException
+class InventoryFullException extends InventoryException
+class ItemNotFoundException extends InventoryException
+Inventory --> Item
+
+abstract class VoxelBlockType
+class AirBlockType extends VoxelBlockType
+class DirtBlockType extends VoxelBlockType
+class GrassBlockType extends VoxelBlockType
+class StoneBlockType extends VoxelBlockType
+class GeradorTerreno
+
+class SaveManager {
+  + guardarJogo()
+  + carregarJogo()
+}
+class HighscoreManager {
+  + registarPontuacao()
+  + obterTopN()
+}
+class SaveException
+
+SaveManager --> Player
+SaveManager --> Inventory
+SaveManager --> GeradorTerreno
+SaveManager --> SaveException
+@enduml
