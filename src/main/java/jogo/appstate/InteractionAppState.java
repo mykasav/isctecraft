@@ -48,7 +48,7 @@ public class InteractionAppState extends BaseAppState {
         rootNode.collideWith(ray, results);
         if (results.size() > 0) {
             Spatial hit = results.getClosestCollision().getGeometry();
-            GameObject obj = findRegistered(hit);
+            GameObject obj = renderIndex.findOwner(hit);
             if (obj instanceof Interactable interactable) {
                 interactable.onInteract();
                 System.out.println("Interacted with: " + obj.getName());
@@ -64,16 +64,6 @@ public class InteractionAppState extends BaseAppState {
                 System.out.println("TODO (exercise): interact with voxel at " + cell.x + "," + cell.y + "," + cell.z);
             });
         }
-    }
-
-    private GameObject findRegistered(Spatial s) {
-        Spatial cur = s;
-        while (cur != null) {
-            GameObject obj = renderIndex.lookup(cur);
-            if (obj != null) return obj;
-            cur = cur.getParent();
-        }
-        return null;
     }
 
     @Override
