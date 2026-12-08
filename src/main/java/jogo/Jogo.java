@@ -17,6 +17,7 @@ import jogo.appstate.CicloDiaNoiteAppState;
 import jogo.engine.GameRegistry;
 import jogo.gameobject.ciclo.GestorFases;
 import jogo.gameobject.character.NpcTeste;
+import jogo.gameobject.character.VendorNpc;
 import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
@@ -118,6 +119,11 @@ public class Jogo extends SimpleApplication {
             NpcTeste npc = new NpcTeste();
             npc.setPosition(spawn.x + 3, spawn.y - 2, spawn.z);
             registry.add(npc);
+
+            // Vendedor aliado (Miguel - Semana 3)
+            VendorNpc vendedor = new VendorNpc();
+            vendedor.setPosition(spawn.x - 3, spawn.y - 2, spawn.z);
+            registry.add(vendedor);
 
             // Itens de teste (Miguel - Semana 1)
             HealthPotion potion = new HealthPotion(50);

@@ -1,9 +1,11 @@
 package jogo.inventory;
 
 import jogo.gameobject.item.Item;
+import jogo.gameobject.item.Stackable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.List;
 
 /**
@@ -117,6 +119,120 @@ public class Inventory {
             throw new ItemNotFoundException("Nao existe nenhum item no slot " + index);
         }
         return items.get(index);
+    }
+
+    /**
+     * Conta o total de unidades disponiveis no inventario para um item com o nome dado.
+     * <p>
+     * Para itens que implementam {@link Stackable}, soma as quantidades de todas as pilhas;
+     * para itens nao empilhaveis, conta cada ocorrencia como 1 unidade.
+     * </p>
+     *
+     * @param itemName nome do item a contar
+     * @return numero total de unidades presentes (>= 0)
+     */
+    public int countItem(String itemName) {
+        if (itemName == null || itemName.isBlank()) {
+            return 0;
+        }
+        int total = 0;
+        for (Item item : items) {
+            if (item.getName().equalsIgnoreCase(itemName)) {
+                total += (item instanceof Stackable stackable) ? stackable.getQuantity() : 1;
+            }
+        }
+        return total;
+    }
+
+    /**
+     * Verifica se existem pelo menos {@code quantity} unidades de um item no inventario.
+     *
+     * @param itemName nome do item pretendido
+     * @param quantity quantidade minima necessaria (> 0)
+     * @return true se houver unidades suficientes, false caso contrario
+     */
+    public boolean hasItem(String itemName, int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("A quantidade verificada deve ser positiva: " + quantity);
+        }
+        return countItem(itemName) >= quantity;
+    }
+
+    /**
+     * Calcula quantos slots ficariam totalmente vazios se fossem consumidas
+     * {@code quantity} unidades do item indicado, sem alterar o inventario.
+     *
+     * @param itemName nome do item a simular
+     * @param quantity quantidade a consumir (> 0)
+     * @return numero de slots que seriam libertados
+     */
+    public int countSlotsFreed(String itemName, int quantity) {
+        if (itemName == null || itemName.isBlank() || quantity <= 0) {
+            return 0;
+        }
+        int remaining = quantity;
+        int freed = 0;
+        for (Item item : items) {
+            if (remaining <= 0) {
+                break;
+            }
+            if (item.getName().equalsIgnoreCase(itemName)) {
+                int slotQty = (item instanceof Stackable stackable) ? stackable.getQuantity() : 1;
+                if (slotQty <= remaining) {
+                    freed++;
+                }
+                remaining -= slotQty;
+            }
+        }
+        return freed;
+    }
+
+    /**
+     * Consome uma determinada quantidade de unidades de um item do inventario.
+     * <p>
+     * Em itens {@link Stackable}, reduz a quantidade da pilha e so liberta o slot
+     * quando a quantidade chega a zero.
+     * </p>
+     *
+     * @param itemName nome do item a consumir
+     * @param quantity quantidade de unidades a remover (> 0)
+     * @throws ItemNotFoundException se nao existirem unidades suficientes no inventario
+     */
+    public void consumeItem(String itemName, int quantity) throws ItemNotFoundException {
+        if (itemName == null || itemName.isBlank()) {
+            throw new IllegalArgumentException("O nome do item a consumir nao pode ser vazio.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("A quantidade a consumir deve ser positiva: " + quantity);
+        }
+        int available = countItem(itemName);
+        if (available < quantity) {
+            throw new ItemNotFoundException("Quantidade insuficiente de '" + itemName
+                    + "': disponivel " + available + ", necessario " + quantity + ".");
+        }
+
+        int remaining = quantity;
+        Iterator<Item> iterator = items.iterator();
+        while (iterator.hasNext() && remaining > 0) {
+            Item item = iterator.next();
+            if (!item.getName().equalsIgnoreCase(itemName)) {
+                continue;
+            }
+            if (item instanceof Stackable stackable) {
+                int currentQty = stackable.getQuantity();
+                if (currentQty <= remaining) {
+                    remaining -= currentQty;
+                    stackable.setQuantity(0);
+                    iterator.remove();
+                } else {
+                    stackable.setQuantity(currentQty - remaining);
+                    remaining = 0;
+                }
+            } else {
+                iterator.remove();
+                remaining--;
+            }
+        }
     }
 
     /**
