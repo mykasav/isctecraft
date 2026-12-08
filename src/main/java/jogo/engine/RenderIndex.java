@@ -20,5 +20,19 @@ public class RenderIndex {
     public synchronized GameObject lookup(Spatial spatial) {
         return bySpatial.get(spatial);
     }
+
+    /**
+     * Finds the GameObject a spatial belongs to, walking up its parents
+     * (a ray usually hits a child Geometry, not the registered Node).
+     */
+    public GameObject findOwner(Spatial spatial) {
+        Spatial cur = spatial;
+        while (cur != null) {
+            GameObject obj = lookup(cur);
+            if (obj != null) return obj;
+            cur = cur.getParent();
+        }
+        return null;
+    }
 }
 
