@@ -18,9 +18,11 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private boolean sprint;
     private volatile boolean jumpRequested;
     private volatile boolean breakRequested;
+    private volatile boolean attackRequested;
     private volatile boolean toggleShadingRequested;
     private volatile boolean respawnRequested;
     private volatile boolean interactRequested;
+    private volatile boolean skipDayRequested;
     private float mouseDX, mouseDY;
     private boolean mouseCaptured = true;
 
@@ -41,7 +43,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("MouseY-", new MouseAxisTrigger(MouseInput.AXIS_Y, true));
         // Toggle capture (use TAB, ESC exits app by default)
         im.addMapping("ToggleMouse", new KeyTrigger(KeyInput.KEY_TAB));
-        // Break voxel (left mouse)
+        // Break voxel or attack (left mouse): CombateAppState decides which one
         im.addMapping("Break", new MouseButtonTrigger(com.jme3.input.MouseInput.BUTTON_LEFT));
         // Toggle shading (L)
         im.addMapping("ToggleShading", new KeyTrigger(KeyInput.KEY_L));
@@ -49,8 +51,10 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("Respawn", new KeyTrigger(KeyInput.KEY_R));
         // Interact (E)
         im.addMapping("Interact", new KeyTrigger(KeyInput.KEY_E));
+        // Skip day / start night now (N)
+        im.addMapping("SkipDay", new KeyTrigger(KeyInput.KEY_N));
 
-        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact");
+        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay");
         im.addListener(this, "MouseX+", "MouseX-", "MouseY+", "MouseY-");
     }
 
@@ -72,6 +76,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.deleteMapping("ToggleShading");
         im.deleteMapping("Respawn");
         im.deleteMapping("Interact");
+        im.deleteMapping("SkipDay");
         im.removeListener(this);
     }
 
@@ -101,7 +106,10 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
                 if (isPressed) setMouseCaptured(!mouseCaptured);
             }
             case "Break" -> {
-                if (isPressed && mouseCaptured) breakRequested = true;
+                if (isPressed && mouseCaptured) {
+                    breakRequested = true;
+                    attackRequested = true;
+                }
             }
             case "ToggleShading" -> {
                 if (isPressed) toggleShadingRequested = true;
@@ -111,6 +119,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
             }
             case "Interact" -> {
                 if (isPressed && mouseCaptured) interactRequested = true;
+            }
+            case "SkipDay" -> {
+                if (isPressed) skipDayRequested = true;
             }
         }
     }
@@ -148,6 +159,16 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         return r;
     }
 
+    /**
+     * Same click as {@link #consumeBreakRequested()}: if there is an enemy under the
+     * crosshair the click is an attack, otherwise it breaks a block.
+     */
+    public boolean consumeAttackRequested() {
+        boolean r = attackRequested;
+        attackRequested = false;
+        return r;
+    }
+
     public boolean consumeToggleShadingRequested() {
         boolean r = toggleShadingRequested;
         toggleShadingRequested = false;
@@ -163,6 +184,12 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public boolean consumeInteractRequested() {
         boolean r = interactRequested;
         interactRequested = false;
+        return r;
+    }
+
+    public boolean consumeSkipDayRequested() {
+        boolean r = skipDayRequested;
+        skipDayRequested = false;
         return r;
     }
 

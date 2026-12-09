@@ -26,7 +26,7 @@ public class PlayerAppState extends BaseAppState {
 
     private Node playerNode;
     private BetterCharacterControl characterControl;
-    private Player player;
+    private final Player player;
     private Vector3f horizontalVelocity = new Vector3f(Vector3f.ZERO);
 
     // view angles
@@ -42,7 +42,8 @@ public class PlayerAppState extends BaseAppState {
     private Vector3f spawnPosition = new Vector3f(25.5f, 12f, 25.5f);
     private PointLight playerLight;
 
-    public PlayerAppState(Node rootNode, AssetManager assetManager, Camera cam, InputAppState input, PhysicsSpace physicsSpace, WorldAppState world) {
+    public PlayerAppState(Node rootNode, AssetManager assetManager, Camera cam, InputAppState input, PhysicsSpace physicsSpace, WorldAppState world, Player player) {
+        this.player = player;
         this.rootNode = rootNode;
         this.assetManager = assetManager;
         this.cam = cam;
@@ -81,9 +82,6 @@ public class PlayerAppState extends BaseAppState {
         playerNode = new Node("Player");
         rootNode.attachChild(playerNode);
 
-        // Engine-neutral player entity (no engine visuals here)
-        player = new Player();
-
         // BetterCharacterControl(radius, height, mass)
         characterControl = new BetterCharacterControl(0.42f, 1.8f, 80f);
         characterControl.setJumpForce(new Vector3f(0, 400f, 0));
@@ -107,6 +105,18 @@ public class PlayerAppState extends BaseAppState {
 
     @Override
     public void update(float tpf) {
+        // the engine-neutral Player follows the physics body (feet position), so enemies can chase it
+        Vector3f feet = playerNode.getWorldTranslation();
+        player.setPosition(feet.x, feet.y, feet.z);
+
+        // killed by enemies: back to spawn with full health
+        if (!player.estaVivo()) {
+            System.out.println("[Combate] Morreste! Voltas ao spawn.");
+            player.setHealth(player.getMaxHealth());
+            if (world != null) spawnPosition = world.getRecommendedSpawnPosition();
+            respawn();
+        }
+
         // respawn on request
         if (input.consumeRespawnRequested()) {
             // refresh spawn from world in case terrain changed

@@ -33,6 +33,7 @@ application {
 // Compile against the Java 17 API even when Gradle runs on a newer JDK.
 tasks.withType(JavaCompile).configureEach {
     options.release = 17
+    options.encoding = 'UTF-8' // os ficheiros têm acentos; sem isto o Windows compila em Cp1252
     options.compilerArgs.add('-Xlint:deprecation')
 }
 

@@ -15,6 +15,7 @@ import jogo.engine.GameRegistry;
 import jogo.engine.RenderIndex;
 import jogo.framework.math.Vec3;
 import jogo.gameobject.GameObject;
+import jogo.gameobject.character.Inimigo;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.item.Item;
 
@@ -24,6 +25,9 @@ import java.util.Map;
 import java.util.Set;
 
 public class RenderAppState extends BaseAppState {
+
+    private static final ColorRGBA COR_INIMIGO = new ColorRGBA(0.25f, 0.5f, 0.2f, 1f);
+    private static final ColorRGBA COR_INIMIGO_ATINGIDO = new ColorRGBA(1f, 0.3f, 0.3f, 1f);
 
     private final Node rootNode;
     private final AssetManager assetManager;
@@ -65,6 +69,9 @@ public class RenderAppState extends BaseAppState {
             if (s != null) {
                 Vec3 p = obj.getPosition();
                 s.setLocalTranslation(new Vector3f(p.x, p.y, p.z));
+                if (obj instanceof Inimigo inimigo) {
+                    atualizarCorInimigo(s, inimigo);
+                }
             }
         }
 
@@ -87,6 +94,14 @@ public class RenderAppState extends BaseAppState {
             Geometry g = new Geometry(obj.getName(), new Cylinder(16, 16, 0.35f, 1.4f, true));
             g.setMaterial(colored(ColorRGBA.Green));
             return g;
+        } else if (obj instanceof Inimigo) {
+            // the enemy position is its feet: the body is raised half its height inside the node
+            Geometry corpo = new Geometry(obj.getName(), new Box(Inimigo.RAIO, Inimigo.ALTURA / 2f, Inimigo.RAIO));
+            corpo.setMaterial(colored(COR_INIMIGO));
+            corpo.setLocalTranslation(0, Inimigo.ALTURA / 2f, 0);
+            Node n = new Node(obj.getName());
+            n.attachChild(corpo);
+            return n;
         } else if (obj instanceof Item) {
             Geometry g = new Geometry(obj.getName(), new Box(0.3f, 0.3f, 0.3f));
             g.setMaterial(colored(ColorRGBA.Yellow));
@@ -97,6 +112,13 @@ public class RenderAppState extends BaseAppState {
             return g;
         }
         return null;
+    }
+
+    /** Flashes the enemy red right after it takes a hit. */
+    private void atualizarCorInimigo(Spatial s, Inimigo inimigo) {
+        if (s instanceof Node n && n.getChild(0) instanceof Geometry corpo) {
+            corpo.getMaterial().setColor("Diffuse", inimigo.acabouDeSerAtingido() ? COR_INIMIGO_ATINGIDO : COR_INIMIGO);
+        }
     }
 
     private Material colored(ColorRGBA color) {
