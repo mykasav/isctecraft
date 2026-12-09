@@ -1,3 +1,4 @@
+
 # Registo de Uso de IA
 
 Segue o formato pedido em `docs/PROJECT_PT.md` (Política de Uso de IA) e o
@@ -14,3 +15,13 @@ Segue o formato pedido em `docs/PROJECT_PT.md` (Política de Uso de IA) e o
 | 7 | 2026-12-04 | Mykhaylo | Claude | Geração de relevo v1 (semana 2): heightmap com seed e ≥ 2 tipos de bloco | "eu quero que vas ao plano md e olhes as tarefas do mykhaylo da segunda semana , nommeadamente a geracao de relevo v1 , poderias tratar disso?" | Classe `GeradorTerreno` (value noise com 2 grelhas e interpolação suave, determinística pela seed); `VoxelWorld.generateLayers` em camadas relva/terra/pedra numa zona de 128×128; `getSeed`/`setSeed` para o Save/Load | | | |
 | 8 | 2026-12-04 | Miguel | Antigravity | Crafting com ≥ 2 receitas + exceções e vendedor aliado/shop com points (semana 3) | "Vamos agora fazer a terceira entrega: Crafting com ≥ 2 receitas + exceções (receita inválida, recursos insuficientes). Vendedor aliado e shop com points..." | Interfaces `Interactable` e `Stackable`, hierarquia `MeleeWeapon` (`WoodenSword`, `StoneAxe`, `ReinforcedSword`) e `BarricadeItem`, pontos separados (`totalScore` vs `pointsBalance`) no `Player`, pacote `jogo.crafting` (`CraftingManager`, `Recipe`, `InvalidRecipeException`, `InsufficientResourcesException`), pacote `jogo.shop` (`Shop`, `ShopOffer`, `InsufficientPointsException`, `ShopItemNotFoundException`), `AllyNpc`/`VendorNpc` e `CraftingShopDemo` | Usar | Aprendi a separar a pontuação total do saldo gastável no `Player`, a usar interfaces (`Interactable`, `Stackable`) e classes abstratas (`AllyNpc`, `MeleeWeapon`) para polimorfismo e a garantir operações atómicas antes de consumir recursos ou points. | feature/crafting-e-shop |
 | 9 | 2026-12-08 | Mykhaylo | Claude | Ataque corpo a corpo, sistema de waves e 1.º inimigo (semana 3) | "eu quero que completes esta tarefa: Ataque corpo a corpo (input + acertar em NPCs). Sistema de waves (spawn, fim de wave, dificuldade crescente). 1.º inimigo com IA básica (perseguir/atacar),segue os principios de poo para executar a tarefa." | Vida e dano em `Character`; interfaces `Danificavel` e `Terreno`; `Inimigo` (abstrata, template method) e `Zombie`; `AtaqueCorpoACorpo` + `CombateAppState`; pacote `jogo.gameobject.wave` (`Dificuldade`, `Wave`, `FabricaInimigos`, `OuvinteWaves`, `GestorWaves`); `TerrenoVoxel`; HUD com vida/points/wave; remoção do `NpcTeste` | | | |
+| 10 | 2026-11-27 | João | ChatGPT (GPT-6) | Geração procedural de árvores e implementação dos blocos funcionais Areia, Gelo e Água; separação entre renderização e colisões; integração da física e propagação da água | Pedidos de orientação para criação de árvores, implementação da gravidade da areia, deslizamento no gelo e propagação limitada da água | Orientação e código para geração de árvores, `WaterBlockType`, `isVisible()`, separação das geometrias visuais e de colisão em `Chunk`, `updateWaterPhysics()` e integração dos comportamentos nos AppStates | Alterar e usar após revisão e testes | A IA ajudou a estruturar a geração procedural e os comportamentos dos blocos. O código foi integrado no projeto e deverá ser revisto e testado para garantir a compreensão das decisões de implementação. | A preencher |
+
+## Observações
+
+- A IA foi utilizada como ferramenta de apoio à aprendizagem, análise e resolução de problemas de programação.
+- As sugestões de código foram analisadas e adaptadas à arquitetura existente do ISCTECraft.
+- A compilação foi validada através de `.\gradlew.bat clean build`.
+- Os prompts apresentados de forma resumida devem ser substituídos pelas transcrições literais caso a política do projeto exija a reprodução integral das conversas.
+- O identificador do commit deve ser preenchido depois de as alterações serem submetidas ao Git.
+

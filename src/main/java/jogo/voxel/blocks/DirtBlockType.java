@@ -1,3 +1,4 @@
+
 package jogo.voxel.blocks;
 
 import com.jme3.asset.AssetManager;
@@ -8,8 +9,9 @@ import jogo.util.ProcTextures;
 import jogo.voxel.VoxelBlockType;
 
 /**
- * Bloco de terra: textura castanha com manchas aleatórias.
+ * Representa um bloco de terra com texturas específicas.
  */
+
 public class DirtBlockType extends VoxelBlockType {
 
     /** Cria o tipo de bloco terra. */
@@ -45,3 +47,4 @@ public class DirtBlockType extends VoxelBlockType {
         return m;
     }
 }
+
