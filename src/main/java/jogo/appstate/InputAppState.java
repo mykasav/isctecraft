@@ -18,6 +18,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private boolean sprint;
     private volatile boolean jumpRequested;
     private volatile boolean breakRequested;
+    private volatile boolean attackRequested;
     private volatile boolean toggleShadingRequested;
     private volatile boolean respawnRequested;
     private volatile boolean interactRequested;
@@ -41,6 +42,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("MouseY+", new MouseAxisTrigger(MouseInput.AXIS_Y, false));
         im.addMapping("MouseY-", new MouseAxisTrigger(MouseInput.AXIS_Y, true));
         im.addMapping("ToggleMouse", new KeyTrigger(KeyInput.KEY_TAB));
+        // Break voxel or attack (left mouse): CombateAppState decides which one
         im.addMapping("Break", new MouseButtonTrigger(com.jme3.input.MouseInput.BUTTON_LEFT));
         im.addMapping("ToggleShading", new KeyTrigger(KeyInput.KEY_L));
         im.addMapping("Respawn", new KeyTrigger(KeyInput.KEY_R));
@@ -103,7 +105,10 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
                 if (isPressed) setMouseCaptured(!mouseCaptured);
             }
             case "Break" -> {
-                if (isPressed && mouseCaptured) breakRequested = true;
+                if (isPressed && mouseCaptured) {
+                    breakRequested = true;
+                    attackRequested = true;
+                }
             }
             case "ToggleShading" -> {
                 if (isPressed) toggleShadingRequested = true;
@@ -156,6 +161,16 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public boolean consumeBreakRequested() {
         boolean r = breakRequested;
         breakRequested = false;
+        return r;
+    }
+
+    /**
+     * Same click as {@link #consumeBreakRequested()}: if there is an enemy under the
+     * crosshair the click is an attack, otherwise it breaks a block.
+     */
+    public boolean consumeAttackRequested() {
+        boolean r = attackRequested;
+        attackRequested = false;
         return r;
     }
 

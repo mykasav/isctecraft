@@ -12,6 +12,7 @@ import com.jme3.math.Vector3f;
 import com.jme3.renderer.Camera;
 import com.jme3.scene.Node;
 import jogo.gameobject.character.Player;
+import jogo.voxel.VoxelPalette;
 
 public class PlayerAppState extends BaseAppState {
 
@@ -24,7 +25,8 @@ public class PlayerAppState extends BaseAppState {
 
     private Node playerNode;
     private BetterCharacterControl characterControl;
-    private Player player;
+    private final Player player;
+    private Vector3f horizontalVelocity = new Vector3f(Vector3f.ZERO);
 
     // view angles
     private float yaw = 0f;
@@ -39,7 +41,8 @@ public class PlayerAppState extends BaseAppState {
     private Vector3f spawnPosition = new Vector3f(25.5f, 12f, 25.5f);
     private PointLight playerLight;
 
-    public PlayerAppState(Node rootNode, AssetManager assetManager, Camera cam, InputAppState input, PhysicsSpace physicsSpace, WorldAppState world) {
+    public PlayerAppState(Node rootNode, AssetManager assetManager, Camera cam, InputAppState input, PhysicsSpace physicsSpace, WorldAppState world, Player player) {
+        this.player = player;
         this.rootNode = rootNode;
         this.assetManager = assetManager;
         this.cam = cam;
@@ -47,6 +50,25 @@ public class PlayerAppState extends BaseAppState {
         this.physicsSpace = physicsSpace;
         this.world = world;
         world.registerPlayerAppState(this);
+    }
+
+    private boolean isStandingOnIce() {
+        if (world == null || world.getVoxelWorld() == null) {
+            return false;
+        }
+
+        Vector3f position = playerNode.getWorldTranslation();
+
+        int blockX = (int) FastMath.floor(position.x);
+        int blockY = (int) FastMath.floor(position.y - 0.95f);
+        int blockZ = (int) FastMath.floor(position.z);
+
+        if (blockX < 0 || blockY < 0 || blockZ < 0) {
+            return false;
+        }
+
+        return world.getVoxelWorld().getBlock(blockX, blockY, blockZ)
+                == VoxelPalette.ICE_ID;
     }
 
     @Override
@@ -58,9 +80,6 @@ public class PlayerAppState extends BaseAppState {
 
         playerNode = new Node("Player");
         rootNode.attachChild(playerNode);
-
-        // Engine-neutral player entity (no engine visuals here)
-        player = new Player();
 
         // BetterCharacterControl(radius, height, mass)
         characterControl = new BetterCharacterControl(0.42f, 1.8f, 80f);
@@ -85,6 +104,18 @@ public class PlayerAppState extends BaseAppState {
 
     @Override
     public void update(float tpf) {
+        // the engine-neutral Player follows the physics body (feet position), so enemies can chase it
+        Vector3f feet = playerNode.getWorldTranslation();
+        player.setPosition(feet.x, feet.y, feet.z);
+
+        // killed by enemies: back to spawn with full health
+        if (!player.estaVivo()) {
+            System.out.println("[Combate] Morreste! Voltas ao spawn.");
+            player.setHealth(player.getMaxHealth());
+            if (world != null) spawnPosition = world.getRecommendedSpawnPosition();
+            respawn();
+        }
+
         // respawn on request
         if (input.consumeRespawnRequested()) {
             // refresh spawn from world in case terrain changed
@@ -111,14 +142,27 @@ public class PlayerAppState extends BaseAppState {
             pitch = FastMath.clamp(pitch, -FastMath.HALF_PI * 0.99f, FastMath.HALF_PI * 0.99f);
         }
 
-        // movement input in XZ plane based on camera yaw
         Vector3f wish = input.getMovementXZ();
         Vector3f dir = Vector3f.ZERO;
+
         if (wish.lengthSquared() > 0f) {
             dir = computeWorldMove(wish).normalizeLocal();
         }
+
         float speed = moveSpeed * (input.isSprinting() ? sprintMultiplier : 1f);
-        characterControl.setWalkDirection(dir.mult(speed));
+
+        Vector3f targetVelocity = dir.mult(speed);
+
+        if (isStandingOnIce()) {
+            // No gelo, a velocidade muda gradualmente.
+            float interpolation = FastMath.clamp(tpf * 2.5f, 0f, 1f);
+            horizontalVelocity.interpolateLocal(targetVelocity, interpolation);
+        } else {
+            // No terreno normal, mantém-se o comportamento habitual.
+            horizontalVelocity.set(targetVelocity);
+        }
+
+        characterControl.setWalkDirection(horizontalVelocity);
 
         // jump
         if (input.consumeJumpRequested() && characterControl.isOnGround()) {
@@ -139,6 +183,7 @@ public class PlayerAppState extends BaseAppState {
         this.yaw = 0f;
         this.pitch = -1.4f;
         applyViewToCamera();
+        horizontalVelocity.set(Vector3f.ZERO);
     }
 
     private Vector3f computeWorldMove(Vector3f inputXZ) {
@@ -203,6 +248,7 @@ public class PlayerAppState extends BaseAppState {
             characterControl.setWalkDirection(Vector3f.ZERO);
             characterControl.warp(pos);
             applyViewToCamera();
+            horizontalVelocity.set(Vector3f.ZERO);
         }
     }
 }

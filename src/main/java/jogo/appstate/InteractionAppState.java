@@ -10,7 +10,7 @@ import com.jme3.scene.Spatial;
 import com.jme3.collision.CollisionResults;
 import jogo.engine.RenderIndex;
 import jogo.gameobject.GameObject;
-import jogo.gameobject.item.Item;
+import jogo.gameobject.Interactable;
 import jogo.voxel.VoxelWorld;
 
 public class InteractionAppState extends BaseAppState {
@@ -48,11 +48,11 @@ public class InteractionAppState extends BaseAppState {
         rootNode.collideWith(ray, results);
         if (results.size() > 0) {
             Spatial hit = results.getClosestCollision().getGeometry();
-            GameObject obj = findRegistered(hit);
-            if (obj instanceof Item item) {
-                item.onInteract();
-                System.out.println("Interacted with item: " + obj.getName());
-                return; // prefer item interaction if both are hit
+            GameObject obj = renderIndex.findOwner(hit);
+            if (obj instanceof Interactable interactable) {
+                interactable.onInteract();
+                System.out.println("Interacted with: " + obj.getName());
+                return; // prefer object interaction if both are hit
             }
         }
 
@@ -64,16 +64,6 @@ public class InteractionAppState extends BaseAppState {
                 System.out.println("TODO (exercise): interact with voxel at " + cell.x + "," + cell.y + "," + cell.z);
             });
         }
-    }
-
-    private GameObject findRegistered(Spatial s) {
-        Spatial cur = s;
-        while (cur != null) {
-            GameObject obj = renderIndex.lookup(cur);
-            if (obj != null) return obj;
-            cur = cur.getParent();
-        }
-        return null;
     }
 
     @Override

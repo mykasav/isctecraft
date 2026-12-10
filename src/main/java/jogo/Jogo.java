@@ -8,6 +8,7 @@ import com.jme3.math.Vector3f;
 import com.jme3.post.FilterPostProcessor;
 import com.jme3.system.AppSettings;
 import jogo.appstate.CicloDiaNoiteAppState;
+import jogo.appstate.CombateAppState;
 import jogo.appstate.GameLogicAppState;
 import jogo.appstate.HudAppState;
 import jogo.appstate.InputAppState;
@@ -17,16 +18,19 @@ import jogo.appstate.RenderAppState;
 import jogo.appstate.WorldAppState;
 import jogo.engine.GameRegistry;
 import jogo.engine.RenderIndex;
-import jogo.gameobject.character.NpcTeste;
 import jogo.gameobject.character.Player;
+import jogo.gameobject.character.VendorNpc;
 import jogo.gameobject.ciclo.Fase;
 import jogo.gameobject.ciclo.GestorFases;
+import jogo.gameobject.combate.AtaqueCorpoACorpo;
 import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
+import jogo.gameobject.wave.GestorWaves;
 import jogo.persistence.SaveData;
 import jogo.persistence.SaveException;
 import jogo.persistence.SaveManager;
+import jogo.voxel.TerrenoVoxel;
 
 /**
  * Main application entry.
@@ -75,25 +79,43 @@ public class Jogo extends SimpleApplication {
         bulletAppState.setDebugEnabled(false); // toggle off later
         PhysicsSpace physicsSpace = bulletAppState.getPhysicsSpace();
 
-        // AppStates (order matters a bit: input -> world -> render -> interaction -> player)
+        // AppStates (order matters a bit: input -> combat -> world -> render -> interaction -> player)
         input = new InputAppState();
         stateManager.attach(input);
-
-        world = new WorldAppState(rootNode, assetManager, physicsSpace, cam, input);
-        stateManager.attach(world);
 
         // Engine registry and render layers
         registry = new GameRegistry();
         RenderIndex renderIndex = new RenderIndex();
+
+        // Jogador da camada de jogo: partilhado pelo movimento, combate, waves e HUD
+        Player jogador = new Player();
+
+        // Combate antes do mundo: um clique num inimigo é um ataque e não parte o bloco atrás dele
+        stateManager.attach(new CombateAppState(rootNode, cam, input, renderIndex, new AtaqueCorpoACorpo(jogador)));
+
+        world = new WorldAppState(rootNode, assetManager, physicsSpace, cam, input);
+        stateManager.attach(world);
+
         stateManager.attach(new RenderAppState(rootNode, assetManager, registry, renderIndex));
-        stateManager.attach(new GameLogicAppState(registry));
+        GameLogicAppState gameLogic = new GameLogicAppState(registry);
+        stateManager.attach(gameLogic);
         stateManager.attach(new InteractionAppState(rootNode, cam, input, renderIndex, world));
 
         // Ciclo dia/noite: o gestor (camada de jogo) decide a fase, o AppState trata das luzes e do céu
         gestorFases = new GestorFases();
         stateManager.attach(new CicloDiaNoiteAppState(gestorFases, world, input));
 
-        playerAppState = new PlayerAppState(rootNode, assetManager, cam, input, physicsSpace, world);
+        // Waves: cada noite traz uma wave; os inimigos andam no terreno de voxels
+        GestorWaves gestorWaves = new GestorWaves(registry, jogador, new TerrenoVoxel(world::getVoxelWorld));
+        gestorFases.adicionarOuvinte(gestorWaves);
+        gameLogic.adicionarSistema(gestorWaves);
+
+        // Demo objects
+        // Chest chest = new Chest();
+        // chest.setPosition(26.5f, world.getRecommendedSpawnPosition().y - 2f, 26.5f);
+        // registry.add(chest);
+
+        playerAppState = new PlayerAppState(rootNode, assetManager, cam, input, physicsSpace, world, jogador);
         stateManager.attach(playerAppState);
 
         saveManager = new SaveManager("saves/savegame.txt");
@@ -112,8 +134,8 @@ public class Jogo extends SimpleApplication {
             System.out.println("SSAO not available (effects module missing?): " + e.getMessage());
         }
 
-        // HUD: crosshair + fase do dia/noite
-        stateManager.attach(new HudAppState(guiNode, assetManager, gestorFases));
+        // HUD: crosshair + fase do dia/noite + vida, points e wave
+        stateManager.attach(new HudAppState(guiNode, assetManager, gestorFases, gestorWaves, jogador));
     }
 
     @Override
@@ -122,9 +144,10 @@ public class Jogo extends SimpleApplication {
         if (!npcCriado) {
             var spawn = world.getRecommendedSpawnPosition();
 
-            NpcTeste npc = new NpcTeste();
-            npc.setPosition(spawn.x + 3, spawn.y - 2, spawn.z);
-            registry.add(npc);
+            // Vendedor aliado (Miguel - Semana 3)
+            VendorNpc vendedor = new VendorNpc();
+            vendedor.setPosition(spawn.x - 3, spawn.y - 2, spawn.z);
+            registry.add(vendedor);
 
             // Itens de teste (Miguel - Semana 1)
             HealthPotion potion = new HealthPotion(50);
@@ -147,9 +170,13 @@ public class Jogo extends SimpleApplication {
                 Player p = playerAppState.getPlayer();
                 Vector3f pos = playerAppState.getPlayerWorldPosition();
                 p.setPosition(pos.x, pos.y, pos.z);
-                saveManager.guardarJogo(p, 0L, gestorFases.getNumero(),
+                long seed = (world != null && world.getVoxelWorld() != null)
+                        ? world.getVoxelWorld().getSeed()
+                        : 0L;
+                // TODO: substituir 0 pela pontuacao real do jogador quando existir sistema de pontos
+                saveManager.guardarJogo(p, seed, gestorFases.getNumero(),
                         gestorFases.getFase().name(), gestorFases.getTempoNaFase(), 0);
-                System.out.println("[Save] Jogo guardado com sucesso em saves/savegame.txt");
+                System.out.println("[Save] Jogo guardado com sucesso em saves/savegame.txt (seed=" + seed + ")");
             } catch (SaveException e) {
                 System.err.println("[Save] Erro ao guardar: " + e.getMessage());
             }
