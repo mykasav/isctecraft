@@ -81,6 +81,25 @@ public class Player extends Character {
     }
 
     /**
+     * Repõe a pontuação total e o saldo de points, por exemplo ao carregar um save.
+     *
+     * @param totalScore    pontuação total acumulada (>= 0)
+     * @param pointsBalance saldo gastável (entre 0 e {@code totalScore})
+     * @throws IllegalArgumentException se os valores forem negativos ou o saldo exceder o total
+     */
+    public void restaurarPontos(int totalScore, int pointsBalance) {
+        if (totalScore < 0 || pointsBalance < 0) {
+            throw new IllegalArgumentException("Os points nao podem ser negativos.");
+        }
+        if (pointsBalance > totalScore) {
+            throw new IllegalArgumentException("O saldo (" + pointsBalance
+                    + ") nao pode ser maior do que a pontuacao total (" + totalScore + ").");
+        }
+        this.totalScore = totalScore;
+        this.pointsBalance = pointsBalance;
+    }
+
+    /**
      * Gasta points do saldo atual do jogador para efetuar uma compra na loja.
      * A pontuacao total ({@link #getTotalScore()}) mantem-se inalterada.
      *

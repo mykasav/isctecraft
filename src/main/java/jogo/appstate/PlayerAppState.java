@@ -23,7 +23,6 @@ public class PlayerAppState extends BaseAppState {
     private final PhysicsSpace physicsSpace;
     private final WorldAppState world;
 
-
     private Node playerNode;
     private BetterCharacterControl characterControl;
     private final Player player;
@@ -233,6 +232,23 @@ public class PlayerAppState extends BaseAppState {
         if (characterControl != null) {
             physicsSpace.remove(characterControl);
             physicsSpace.add(characterControl);
+        }
+    }
+
+    public Player getPlayer() {
+        return player;
+    }
+
+    public Vector3f getPlayerWorldPosition() {
+        return playerNode != null ? playerNode.getWorldTranslation().clone() : spawnPosition.clone();
+    }
+
+    public void teleportTo(Vector3f pos) {
+        if (characterControl != null && pos != null) {
+            characterControl.setWalkDirection(Vector3f.ZERO);
+            characterControl.warp(pos);
+            applyViewToCamera();
+            horizontalVelocity.set(Vector3f.ZERO);
         }
     }
 }
