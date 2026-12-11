@@ -61,4 +61,10 @@ public class LeavesBlockType extends VoxelBlockType {
     public boolean hasRandomizedUV() {
         return false;
     }
+
+    /** As copas ficam no ar, por cima de onde se anda: não servem de chão para os inimigos. */
+    @Override
+    public boolean isGround() {
+        return false;
+    }
 }

@@ -20,14 +20,14 @@ public class TerrenoVoxel implements Terreno {
         this.mundo = mundo;
     }
 
-    /** O topo de um bloco em y fica em y + 1. Numa coluna sem blocos devolve 0. */
+    /** O topo de um bloco em y fica em y + 1. Numa coluna sem chão devolve 0. */
     @Override
     public float getAlturaChao(float x, float z) {
         int topo = topoSolido(x, z);
         return topo < 0 ? 0f : topo + 1f;
     }
 
-    /** Só há terreno onde a coluna tem pelo menos um bloco sólido. */
+    /** Só há terreno onde a coluna tem pelo menos um bloco de chão. */
     @Override
     public boolean dentroDosLimites(float x, float z) {
         return topoSolido(x, z) >= 0;
@@ -38,6 +38,7 @@ public class TerrenoVoxel implements Terreno {
         if (vw == null) {
             return -1;
         }
-        return vw.getTopSolidY((int) Math.floor(x), (int) Math.floor(z));
+        // ignora as folhas: os inimigos andam por baixo das copas, os troncos é que são parede
+        return vw.getTopGroundY((int) Math.floor(x), (int) Math.floor(z));
     }
 }
