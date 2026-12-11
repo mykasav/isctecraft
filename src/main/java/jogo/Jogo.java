@@ -71,6 +71,7 @@ public class Jogo extends SimpleApplication {
         // disable flyCam, we manage camera ourselves
         flyCam.setEnabled(false);
         inputManager.setCursorVisible(false);
+        setDisplayStatView(false); // as estatísticas do motor tapavam o HUD (F5 volta a mostrá-las)
         viewPort.setBackgroundColor(new ColorRGBA(0.6f, 0.75f, 1f, 1f)); // sky-like
 
         // Physics
@@ -91,7 +92,8 @@ public class Jogo extends SimpleApplication {
         Player jogador = new Player();
 
         // Combate antes do mundo: um clique num inimigo é um ataque e não parte o bloco atrás dele
-        stateManager.attach(new CombateAppState(rootNode, cam, input, renderIndex, new AtaqueCorpoACorpo(jogador)));
+        AtaqueCorpoACorpo ataque = new AtaqueCorpoACorpo(jogador);
+        stateManager.attach(new CombateAppState(rootNode, cam, input, renderIndex, ataque));
 
         world = new WorldAppState(rootNode, assetManager, physicsSpace, cam, input);
         stateManager.attach(world);
@@ -134,8 +136,8 @@ public class Jogo extends SimpleApplication {
             System.out.println("SSAO not available (effects module missing?): " + e.getMessage());
         }
 
-        // HUD: crosshair + fase do dia/noite + vida, points e wave
-        stateManager.attach(new HudAppState(guiNode, assetManager, gestorFases, gestorWaves, jogador));
+        // HUD: mira, fase do dia/noite, wave, points, vida, arma e inventário
+        stateManager.attach(new HudAppState(guiNode, assetManager, gestorFases, gestorWaves, jogador, ataque));
     }
 
     @Override
