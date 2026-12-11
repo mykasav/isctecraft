@@ -29,6 +29,17 @@ public abstract class VoxelBlockType {
     }
 
     /**
+     * Indica se o bloco serve de chão para quem anda por cima do terreno (ex.: os inimigos).
+     * Por omissão, todos os blocos sólidos servem. Blocos que ficam no ar por cima de onde
+     * se anda (ex.: as folhas das árvores) devem devolver {@code false}.
+     *
+     * @return {@code true} se o bloco conta como chão
+     */
+    public boolean isGround() {
+        return isSolid();
+    }
+
+    /**
      * Devolve o material padrão deste bloco.
      */
     public abstract Material getMaterial(AssetManager assetManager);
