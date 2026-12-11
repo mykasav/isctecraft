@@ -41,6 +41,8 @@ public class VoxelWorld {
     public static final int TAMANHO_TERRENO = 128;
     /** Quantos blocos de terra ficam entre a relva e a pedra. */
     public static final int CAMADAS_TERRA = 3;
+    /** Blocos livres de copas entre o spawn e a árvore mais próxima. */
+    public static final int ZONA_LIVRE_SPAWN = 3;
     private long seed = 12345L;
 
     // Chunked world data
@@ -189,6 +191,7 @@ public class VoxelWorld {
      * Gera o relevo (geração v1): heightmap com seed, em camadas.
      * Em cada coluna: relva no topo, {@link #CAMADAS_TERRA} blocos de terra por baixo e pedra até ao fundo.
      * Só se gera uma zona de {@link #TAMANHO_TERRENO} x {@link #TAMANHO_TERRENO} no centro do mundo.
+     * Por fim plantam-se as árvores ({@link GeradorArvores}), também a partir da seed.
      */
     public void generateLayers() {
         GeradorTerreno gerador = new GeradorTerreno(seed, sizeX, sizeZ);
@@ -209,6 +212,64 @@ public class VoxelWorld {
                 }
             }
         }
+
+        plantarArvores(gerador, inicioX, inicioZ);
+    }
+
+    /**
+     * Planta as árvores por cima do relevo já gerado. As posições vêm do {@link GeradorArvores}
+     * (mesma seed = mesmas árvores); aqui só se transformam em blocos.
+     * Não se plantam árvores perto do spawn, para o jogador não nascer em cima de uma copa.
+     */
+    private void plantarArvores(GeradorTerreno relevo, int inicioX, int inicioZ) {
+        GeradorArvores gerador = new GeradorArvores(seed);
+        int spawnX = sizeX / 2;
+        int spawnZ = sizeZ / 2;
+        int distanciaMinima = GeradorArvores.RAIO_COPA + ZONA_LIVRE_SPAWN;
+
+        for (GeradorArvores.Arvore arvore : gerador.arvoresNaZona(inicioX, inicioZ, TAMANHO_TERRENO)) {
+            if (Math.abs(arvore.x() - spawnX) <= distanciaMinima && Math.abs(arvore.z() - spawnZ) <= distanciaMinima) {
+                continue;
+            }
+            int chao = relevo.alturaEm(arvore.x(), arvore.z());
+            // a copa sobe 2 blocos acima do tronco; tem de caber no mundo
+            if (chao + arvore.alturaTronco() + 2 >= sizeY) continue;
+            if (getBlock(arvore.x(), chao, arvore.z()) != VoxelPalette.GRASS_ID) continue;
+            construirArvore(arvore.x(), chao + 1, arvore.z(), arvore.alturaTronco());
+        }
+    }
+
+    /**
+     * Constrói uma árvore com o tronco a começar em (x, base, z).
+     * A copa tem duas camadas largas (5×5 sem os cantos) à volta do topo do tronco,
+     * uma camada 3×3 por cima e uma cruz no topo.
+     */
+    private void construirArvore(int x, int base, int z, int alturaTronco) {
+        int topoTronco = base + alturaTronco - 1;
+        int r = GeradorArvores.RAIO_COPA;
+
+        camadaDeFolhas(x, topoTronco - 1, z, r, true);
+        camadaDeFolhas(x, topoTronco, z, r, true);
+        camadaDeFolhas(x, topoTronco + 1, z, r - 1, false);
+        camadaDeFolhas(x, topoTronco + 2, z, r - 1, true);
+
+        // o tronco por último, para substituir as folhas que ficaram no seu lugar
+        for (int y = base; y <= topoTronco; y++) {
+            setBlock(x, y, z, VoxelPalette.WOOD_ID);
+        }
+    }
+
+    /** Um quadrado de folhas de raio {@code raio} à volta de (x, z), só onde houver ar. */
+    private void camadaDeFolhas(int x, int y, int z, int raio, boolean semCantos) {
+        for (int dx = -raio; dx <= raio; dx++) {
+            for (int dz = -raio; dz <= raio; dz++) {
+                boolean canto = Math.abs(dx) == raio && Math.abs(dz) == raio;
+                if (semCantos && canto) continue;
+                if (getBlock(x + dx, y, z + dz) == VoxelPalette.AIR_ID) {
+                    setBlock(x + dx, y, z + dz, VoxelPalette.LEAVES_ID);
+                }
+            }
+        }
     }
 
     /** @return a seed usada para gerar o terreno */
@@ -221,6 +282,20 @@ public class VoxelWorld {
         if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ) return -1;
         for (int y = sizeY - 1; y >= 0; y--) {
             if (palette.get(getBlock(x, y, z)).isSolid()) return y;
+        }
+        return -1;
+    }
+
+    /**
+     * Como {@link #getTopSolidY}, mas ignora os blocos que não servem de chão
+     * ({@link VoxelBlockType#isGround()}), como as folhas das árvores.
+     *
+     * @return y do bloco de chão mais alto da coluna, ou -1 se não houver
+     */
+    public int getTopGroundY(int x, int z) {
+        if (x < 0 || z < 0 || x >= sizeX || z >= sizeZ) return -1;
+        for (int y = sizeY - 1; y >= 0; y--) {
+            if (palette.get(getBlock(x, y, z)).isGround()) return y;
         }
         return -1;
     }
