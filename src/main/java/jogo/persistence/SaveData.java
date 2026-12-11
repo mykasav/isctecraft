@@ -18,26 +18,28 @@ public class SaveData {
     private final float playerY;
     private final float playerZ;
     private final int vida;
-    private final int pontos;
+    private final int pontosTotal;
+    private final int pontosSaldo;
     private final List<String> itensInventario;
 
     /**
      * Constroi um contentor imutavel com os dados da sessao de jogo.
      *
      * @param seed            semente de geracao do terreno
-     * @param wave            numero da onda atual
+     * @param wave            numero da noite/wave atual
      * @param fase            nome da fase do ciclo dia/noite (ex.: DIA, NOITE)
      * @param tempoFase       tempo decorrido na fase atual
      * @param playerX         coordenada X do jogador
      * @param playerY         coordenada Y do jogador
      * @param playerZ         coordenada Z do jogador
      * @param vida            pontos de vida atuais do jogador
-     * @param pontos          pontuacao acumulada na sessao
-     * @param itensInventario lista com os nomes das classes dos itens no inventario
+     * @param pontosTotal     pontuacao total acumulada (highscore)
+     * @param pontosSaldo     saldo de points disponivel para a loja
+     * @param itensInventario itens do inventario no formato {@code Tipo} ou {@code Tipo:valor}
      */
     public SaveData(long seed, int wave, String fase, float tempoFase,
                     float playerX, float playerY, float playerZ,
-                    int vida, int pontos, List<String> itensInventario) {
+                    int vida, int pontosTotal, int pontosSaldo, List<String> itensInventario) {
         this.seed = seed;
         this.wave = wave;
         this.fase = fase;
@@ -46,26 +48,47 @@ public class SaveData {
         this.playerY = playerY;
         this.playerZ = playerZ;
         this.vida = vida;
-        this.pontos = pontos;
+        this.pontosTotal = pontosTotal;
+        this.pontosSaldo = pontosSaldo;
         this.itensInventario = itensInventario != null
                 ? new ArrayList<>(itensInventario)
                 : new ArrayList<>();
     }
 
+    /** @return semente de geracao do terreno */
     public long getSeed() { return seed; }
+
+    /** @return numero da noite/wave atual */
     public int getWave() { return wave; }
+
+    /** @return nome da fase do ciclo dia/noite */
     public String getFase() { return fase; }
+
+    /** @return tempo decorrido na fase atual, em segundos */
     public float getTempoFase() { return tempoFase; }
+
+    /** @return coordenada X do jogador */
     public float getPlayerX() { return playerX; }
+
+    /** @return coordenada Y do jogador */
     public float getPlayerY() { return playerY; }
+
+    /** @return coordenada Z do jogador */
     public float getPlayerZ() { return playerZ; }
+
+    /** @return pontos de vida do jogador */
     public int getVida() { return vida; }
-    public int getPontos() { return pontos; }
+
+    /** @return pontuacao total acumulada (highscore) */
+    public int getPontosTotal() { return pontosTotal; }
+
+    /** @return saldo de points disponivel para a loja */
+    public int getPontosSaldo() { return pontosSaldo; }
 
     /**
-     * Devolve a lista nao modificavel dos nomes dos tipos de itens guardados.
+     * Devolve a lista nao modificavel dos itens guardados ({@code Tipo} ou {@code Tipo:valor}).
      *
-     * @return lista com os identificadores dos itens
+     * @return lista com os itens do inventario
      */
     public List<String> getItensInventario() {
         return Collections.unmodifiableList(itensInventario);

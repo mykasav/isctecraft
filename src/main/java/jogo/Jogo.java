@@ -173,9 +173,9 @@ public class Jogo extends SimpleApplication {
                 long seed = (world != null && world.getVoxelWorld() != null)
                         ? world.getVoxelWorld().getSeed()
                         : 0L;
-                // TODO: substituir 0 pela pontuacao real do jogador quando existir sistema de pontos
+                // A noite N traz a wave N, por isso o numero do ciclo e tambem o numero da wave
                 saveManager.guardarJogo(p, seed, gestorFases.getNumero(),
-                        gestorFases.getFase().name(), gestorFases.getTempoNaFase(), 0);
+                        gestorFases.getFase().name(), gestorFases.getTempoNaFase());
                 System.out.println("[Save] Jogo guardado com sucesso em saves/savegame.txt (seed=" + seed + ")");
             } catch (SaveException e) {
                 System.err.println("[Save] Erro ao guardar: " + e.getMessage());

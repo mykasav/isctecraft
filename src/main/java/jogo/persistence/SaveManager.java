@@ -2,10 +2,16 @@ package jogo.persistence;
 
 import jogo.framework.math.Vec3;
 import jogo.gameobject.character.Player;
+import jogo.gameobject.item.BarricadeItem;
 import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.Item;
+import jogo.gameobject.item.MeleeWeapon;
+import jogo.gameobject.item.ReinforcedSword;
+import jogo.gameobject.item.Stackable;
+import jogo.gameobject.item.StoneAxe;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
+import jogo.gameobject.item.WoodenSword;
 import jogo.inventory.Inventory;
 import jogo.inventory.InventoryFullException;
 
@@ -22,6 +28,11 @@ import java.util.Scanner;
 
 /**
  * Gere a gravacao e o carregamento do estado do jogo em ficheiro de texto.
+ * <p>
+ * Cada item do inventario e guardado como {@code Tipo:valor}, em que o valor depende
+ * do tipo de item: quantidade para itens {@link Stackable}, durabilidade restante para
+ * armas ({@link MeleeWeapon}) e quantidade de cura para pocoes ({@link HealthPotion}).
+ * </p>
  */
 public class SaveManager {
 
@@ -53,28 +64,29 @@ public class SaveManager {
 
     /**
      * Extrai os dados relevantes do jogador e da sessao atual e grava em disco.
+     * Os points (total e saldo) sao lidos diretamente do jogador.
      *
-     * @param player    instancia do jogador atual (posicao, vida e inventario)
+     * @param player    instancia do jogador atual (posicao, vida, points e inventario)
      * @param seed      semente do mundo atual
-     * @param wave      numero da onda atual
+     * @param wave      numero da noite/wave atual
      * @param fase      fase atual do ciclo dia/noite
      * @param tempoFase tempo decorrido na fase atual
-     * @param pontos    pontuacao atual do jogador
-     * @throws SaveException se ocorrer algum erro de escrita no ficheiro
+     * @throws SaveException se o jogador for nulo, houver um item desconhecido ou falhar a escrita
      */
-    public void guardarJogo(Player player, long seed, int wave, String fase, float tempoFase, int pontos) throws SaveException {
+    public void guardarJogo(Player player, long seed, int wave, String fase, float tempoFase) throws SaveException {
         if (player == null) {
             throw new SaveException("Nao e possivel guardar: jogador nulo.");
         }
 
-        List<String> nomesItens = new ArrayList<>();
+        List<String> itens = new ArrayList<>();
         for (Item item : player.getInventory().getItems()) {
-            nomesItens.add(item.getClass().getSimpleName());
+            itens.add(serializarItem(item));
         }
 
         Vec3 pos = player.getPosition();
         SaveData data = new SaveData(seed, wave, fase, tempoFase,
-                pos.x, pos.y, pos.z, player.getHealth(), pontos, nomesItens);
+                pos.x, pos.y, pos.z, player.getHealth(),
+                player.getTotalScore(), player.getPointsBalance(), itens);
 
         guardarDados(data);
     }
@@ -105,7 +117,8 @@ public class SaveManager {
             writer.println("playerY=" + data.getPlayerY());
             writer.println("playerZ=" + data.getPlayerZ());
             writer.println("vida=" + data.getVida());
-            writer.println("pontos=" + data.getPontos());
+            writer.println("pontosTotal=" + data.getPontosTotal());
+            writer.println("pontosSaldo=" + data.getPontosSaldo());
             writer.println("inventario=" + String.join(";", data.getItensInventario()));
         } catch (IOException e) {
             throw new SaveException("Erro ao gravar o ficheiro de save: " + saveFile.getPath(), e);
@@ -156,49 +169,69 @@ public class SaveManager {
             float playerY = Float.parseFloat(obterCampoObrigatorio(campos, "playerY"));
             float playerZ = Float.parseFloat(obterCampoObrigatorio(campos, "playerZ"));
             int vida = Integer.parseInt(obterCampoObrigatorio(campos, "vida"));
-            int pontos = Integer.parseInt(obterCampoObrigatorio(campos, "pontos"));
+            int pontosTotal = Integer.parseInt(obterCampoObrigatorio(campos, "pontosTotal"));
+            int pontosSaldo = Integer.parseInt(obterCampoObrigatorio(campos, "pontosSaldo"));
 
-            if (vida < 0 || wave < 0 || pontos < 0) {
+            if (vida < 0 || wave < 0 || pontosTotal < 0 || pontosSaldo < 0) {
                 throw new SaveCorrompidoException("Valores negativos invalidos no ficheiro de save.");
+            }
+            if (pontosSaldo > pontosTotal) {
+                throw new SaveCorrompidoException("O saldo de points nao pode ser maior do que a pontuacao total.");
+            }
+            if (!"DIA".equalsIgnoreCase(fase) && !"NOITE".equalsIgnoreCase(fase)) {
+                throw new SaveCorrompidoException("Fase desconhecida no save: " + fase);
             }
 
             List<String> itens = new ArrayList<>();
             String invRaw = campos.getOrDefault("inventario", "");
             if (!invRaw.isEmpty()) {
-                String[] tokens = invRaw.split(";");
-                for (String token : tokens) {
+                for (String token : invRaw.split(";")) {
                     if (!token.trim().isEmpty()) {
                         itens.add(token.trim());
                     }
                 }
             }
 
-            return new SaveData(seed, wave, fase, tempoFase, playerX, playerY, playerZ, vida, pontos, itens);
+            return new SaveData(seed, wave, fase, tempoFase, playerX, playerY, playerZ,
+                    vida, pontosTotal, pontosSaldo, itens);
         } catch (NumberFormatException e) {
             throw new SaveCorrompidoException("Valor numerico corrompido no ficheiro de save.", e);
         }
     }
 
     /**
-     * Aplica a posicao, a vida e os itens carregados a uma instancia de {@link Player}.
+     * Aplica a posicao, a vida, os points e os itens carregados a uma instancia de {@link Player}.
+     * <p>
+     * Os itens sao todos validados antes de o inventario ser alterado: se algum for
+     * invalido, o jogador fica exatamente como estava.
+     * </p>
      *
      * @param player jogador a atualizar
      * @param data   dados carregados do ficheiro de save
-     * @throws SaveCorrompidoException se algum item desconhecido existir ou exceder o inventario
+     * @throws SaveCorrompidoException se algum item for desconhecido ou invalido, ou exceder o inventario
      */
     public void aplicarAoJogador(Player player, SaveData data) throws SaveCorrompidoException {
         if (player == null || data == null) {
             throw new IllegalArgumentException("Jogador e SaveData nao podem ser nulos.");
         }
 
-        player.setPosition(data.getPlayerX(), data.getPlayerY(), data.getPlayerZ());
-        player.setHealth(data.getVida());
+        List<Item> itens = new ArrayList<>();
+        for (String token : data.getItensInventario()) {
+            itens.add(criarItem(token));
+        }
 
         Inventory inv = player.getInventory();
-        inv.clear();
+        if (itens.size() > inv.getCapacity()) {
+            throw new SaveCorrompidoException("O save contem mais itens ("
+                    + itens.size() + ") do que a capacidade do inventario (" + inv.getCapacity() + ").");
+        }
 
-        for (String nomeItem : data.getItensInventario()) {
-            Item item = criarItemPorNome(nomeItem);
+        player.setPosition(data.getPlayerX(), data.getPlayerY(), data.getPlayerZ());
+        player.setHealth(data.getVida());
+        player.restaurarPontos(data.getPontosTotal(), data.getPontosSaldo());
+
+        inv.clear();
+        for (Item item : itens) {
             try {
                 inv.addItem(item);
             } catch (InventoryFullException e) {
@@ -215,15 +248,66 @@ public class SaveManager {
         return valor;
     }
 
-    private Item criarItemPorNome(String nomeClasse) throws SaveCorrompidoException {
-        if ("WoodItem".equals(nomeClasse)) {
-            return new WoodItem();
-        } else if ("StoneItem".equals(nomeClasse)) {
-            return new StoneItem();
-        } else if ("HealthPotion".equals(nomeClasse)) {
-            return new HealthPotion();
-        } else {
-            throw new SaveCorrompidoException("Tipo de item desconhecido no save: " + nomeClasse);
+    /**
+     * Converte um item no texto guardado no ficheiro ({@code Tipo:valor}).
+     */
+    private String serializarItem(Item item) throws SaveException {
+        String tipo = item.getClass().getSimpleName();
+        if (item instanceof Stackable stackable) {
+            return tipo + ":" + stackable.getQuantity();
+        } else if (item instanceof MeleeWeapon arma) {
+            return tipo + ":" + arma.getDurability();
+        } else if (item instanceof HealthPotion pocao) {
+            return tipo + ":" + pocao.getHealAmount();
         }
+        throw new SaveException("Nao e possivel guardar o item '" + item.getName()
+                + "': o tipo " + tipo + " nao e suportado pelo save.");
+    }
+
+    /**
+     * Reconstroi um item a partir do texto guardado ({@code Tipo} ou {@code Tipo:valor}).
+     */
+    private Item criarItem(String token) throws SaveCorrompidoException {
+        String[] partes = token.split(":", 2);
+        String tipo = partes[0].trim();
+        Integer valor = null;
+        if (partes.length == 2) {
+            try {
+                valor = Integer.parseInt(partes[1].trim());
+            } catch (NumberFormatException e) {
+                throw new SaveCorrompidoException("Valor invalido para o item '" + token + "'.", e);
+            }
+            if (valor < 1) {
+                throw new SaveCorrompidoException("O valor do item '" + token + "' tem de ser pelo menos 1.");
+            }
+        }
+
+        return switch (tipo) {
+            case "WoodItem" -> valor != null ? new WoodItem(valor) : new WoodItem();
+            case "StoneItem" -> valor != null ? new StoneItem(valor) : new StoneItem();
+            case "BarricadeItem" -> valor != null ? new BarricadeItem(valor) : new BarricadeItem();
+            case "HealthPotion" -> valor != null ? new HealthPotion(valor) : new HealthPotion();
+            case "WoodenSword" -> comDurabilidade(new WoodenSword(), valor);
+            case "StoneAxe" -> comDurabilidade(new StoneAxe(), valor);
+            case "ReinforcedSword" -> comDurabilidade(new ReinforcedSword(), valor);
+            default -> throw new SaveCorrompidoException("Tipo de item desconhecido no save: " + tipo);
+        };
+    }
+
+    /**
+     * Gasta a durabilidade de uma arma nova ate ficar com o valor guardado.
+     */
+    private MeleeWeapon comDurabilidade(MeleeWeapon arma, Integer durabilidade) throws SaveCorrompidoException {
+        if (durabilidade == null) {
+            return arma;
+        }
+        if (durabilidade > arma.getDurability()) {
+            throw new SaveCorrompidoException("Durabilidade " + durabilidade + " invalida para "
+                    + arma.getName() + " (maximo " + arma.getDurability() + ").");
+        }
+        while (arma.getDurability() > durabilidade) {
+            arma.consumeDurability();
+        }
+        return arma;
     }
 }
