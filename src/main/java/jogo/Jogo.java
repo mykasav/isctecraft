@@ -7,6 +7,8 @@ import com.jme3.math.ColorRGBA;
 import com.jme3.math.Vector3f;
 import com.jme3.post.FilterPostProcessor;
 import com.jme3.system.AppSettings;
+import jogo.acoes.GestorAcoes;
+import jogo.acoes.SistemaRecolha;
 import jogo.appstate.CicloDiaNoiteAppState;
 import jogo.appstate.CombateAppState;
 import jogo.appstate.GameLogicAppState;
@@ -16,6 +18,7 @@ import jogo.appstate.InteractionAppState;
 import jogo.appstate.PlayerAppState;
 import jogo.appstate.RenderAppState;
 import jogo.appstate.WorldAppState;
+import jogo.crafting.CraftingManager;
 import jogo.engine.GameRegistry;
 import jogo.engine.RenderIndex;
 import jogo.gameobject.character.HealerNpc;
@@ -64,6 +67,7 @@ public class Jogo extends SimpleApplication {
     private InputAppState input;
     private PlayerAppState playerAppState;
     private TerrenoVoxel terreno;
+    private GestorAcoes gestorAcoes;
     private GestorFases gestorFases;
     private SaveManager saveManager;
     private boolean npcCriado = false;
@@ -115,6 +119,11 @@ public class Jogo extends SimpleApplication {
         gestorFases.adicionarOuvinte(gestorWaves);
         gameLogic.adicionarSistema(gestorWaves);
 
+        // Apanhar itens do chão (automático, ao passar por cima) e crafting/loja pelas teclas C, B e F
+        SistemaRecolha recolha = new SistemaRecolha(registry, jogador);
+        gameLogic.adicionarSistema(recolha);
+        gestorAcoes = new GestorAcoes(jogador, new CraftingManager(), registry);
+
         // Demo objects
         // Chest chest = new Chest();
         // chest.setPosition(26.5f, world.getRecommendedSpawnPosition().y - 2f, 26.5f);
@@ -140,7 +149,10 @@ public class Jogo extends SimpleApplication {
         }
 
         // HUD: mira, fase do dia/noite, wave, points, vida, arma e inventário
-        stateManager.attach(new HudAppState(guiNode, assetManager, gestorFases, gestorWaves, jogador, ataque));
+        HudAppState hud = new HudAppState(guiNode, assetManager, gestorFases, gestorWaves, jogador, ataque);
+        stateManager.attach(hud);
+        recolha.adicionarOuvinte(hud);
+        gestorAcoes.adicionarOuvinte(hud);
     }
 
     @Override
@@ -173,6 +185,12 @@ public class Jogo extends SimpleApplication {
             registry.add(stone);
 
             npcCriado = true;
+        }
+
+        if (input != null) {
+            if (input.consumeNextRecipeRequested()) gestorAcoes.proximaReceita();
+            if (input.consumeNextOfferRequested()) gestorAcoes.proximoArtigo();
+            if (input.consumeConfirmRequested()) gestorAcoes.confirmar();
         }
 
         if (input != null && input.consumeSaveRequested()) {
