@@ -7,7 +7,14 @@ import com.jme3.material.RenderState;
 import com.jme3.math.ColorRGBA;
 import jogo.voxel.VoxelBlockType;
 
+/**
+ * Água dos lagos. Não é sólida (atravessa-se), espalha-se para os lados e para baixo
+ * ({@code VoxelWorld.updateWaterPhysics}) e abranda quem anda lá dentro.
+ */
 public class WaterBlockType extends VoxelBlockType {
+
+    /** Velocidade de quem anda dentro de água, em relação à normal. */
+    public static final float FATOR_VELOCIDADE = 0.5f;
 
     public WaterBlockType() {
         super("water");
@@ -44,5 +51,11 @@ public class WaterBlockType extends VoxelBlockType {
     @Override
     public boolean hasRandomizedUV() {
         return false;
+    }
+
+    /** Dentro de água anda-se a metade da velocidade. */
+    @Override
+    public float getFatorVelocidade() {
+        return FATOR_VELOCIDADE;
     }
 }

@@ -12,6 +12,7 @@ import jogo.gameobject.item.NightEssenceItem;
 import jogo.gameobject.item.ReinforcedSword;
 import jogo.gameobject.item.Stackable;
 import jogo.gameobject.item.StoneAxe;
+import jogo.gameobject.item.SandItem;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
 import jogo.gameobject.item.WoodenSword;
@@ -288,6 +289,7 @@ public class SaveManager {
         return switch (tipo) {
             case "WoodItem" -> valor != null ? new WoodItem(valor) : new WoodItem();
             case "StoneItem" -> valor != null ? new StoneItem(valor) : new StoneItem();
+            case "SandItem" -> valor != null ? new SandItem(valor) : new SandItem();
             case "BarricadeItem" -> valor != null ? new BarricadeItem(valor) : new BarricadeItem();
             case "MonsterFangItem" -> valor != null ? new MonsterFangItem(valor) : new MonsterFangItem();
             case "NightEssenceItem" -> valor != null ? new NightEssenceItem(valor) : new NightEssenceItem();

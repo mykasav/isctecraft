@@ -13,6 +13,11 @@ import java.util.Random;
  * Usam-se duas grelhas: uma larga (colinas grandes) e uma estreita (pequenas
  * irregularidades). A mesma seed gera sempre o mesmo terreno.
  * <p>
+ * <b>Geração v2:</b> mais duas grelhas, com o mesmo método, dão o "clima"
+ * ({@link #frioEm(int, int)}: onde os lagos gelam) e a densidade da floresta
+ * ({@link #densidadeFlorestaEm(int, int)}: clareiras e matas cerradas). São sorteadas
+ * depois das do relevo, por isso o relevo de uma seed é o mesmo da v1.
+ * <p>
  * Esta classe só faz contas: não sabe nada de blocos nem do motor.
  */
 public class GeradorTerreno {
@@ -27,10 +32,16 @@ public class GeradorTerreno {
     public static final int CELULA_PEQUENA = 8;
     /** Peso da grelha larga na altura final (o resto vem da estreita). */
     public static final double PESO_GRANDE = 0.75;
+    /** Distância entre pontos da grelha do clima (zonas frias têm dezenas de blocos). */
+    public static final int CELULA_CLIMA = 48;
+    /** Distância entre pontos da grelha da densidade da floresta. */
+    public static final int CELULA_FLORESTA = 24;
 
     private final long seed;
     private final double[][] grelhaGrande;
     private final double[][] grelhaPequena;
+    private final double[][] grelhaClima;
+    private final double[][] grelhaFloresta;
 
     /**
      * Cria o gerador e sorteia as grelhas de valores aleatórios.
@@ -44,6 +55,9 @@ public class GeradorTerreno {
         Random random = new Random(seed);
         this.grelhaGrande = criarGrelha(random, largura, profundidade, CELULA_GRANDE);
         this.grelhaPequena = criarGrelha(random, largura, profundidade, CELULA_PEQUENA);
+        // v2: sorteadas a seguir, para não mudarem as grelhas do relevo
+        this.grelhaClima = criarGrelha(random, largura, profundidade, CELULA_CLIMA);
+        this.grelhaFloresta = criarGrelha(random, largura, profundidade, CELULA_FLORESTA);
     }
 
     /** @return a seed usada por este gerador */
@@ -65,6 +79,28 @@ public class GeradorTerreno {
 
         // passa de [0, 1] para [-AMPLITUDE, +AMPLITUDE] à volta da altura base
         return ALTURA_BASE + (int) Math.round((valor * 2 - 1) * AMPLITUDE);
+    }
+
+    /**
+     * Quão frio é o sítio (v2). Nas zonas mais frias os lagos ficam gelados.
+     *
+     * @param x coordenada X do mundo
+     * @param z coordenada Z do mundo
+     * @return de 0 (quente) a 1 (gelado), a variar devagar pelo mapa
+     */
+    public double frioEm(int x, int z) {
+        return ruido(grelhaClima, x, z, CELULA_CLIMA);
+    }
+
+    /**
+     * Quão cerrada é a floresta no sítio (v2).
+     *
+     * @param x coordenada X do mundo
+     * @param z coordenada Z do mundo
+     * @return de 0 (clareira) a 1 (mata cerrada)
+     */
+    public double densidadeFlorestaEm(int x, int z) {
+        return ruido(grelhaFloresta, x, z, CELULA_FLORESTA);
     }
 
     /** Uma grelha com um valor aleatório (0 a 1) em cada ponto, a cobrir o mundo todo. */

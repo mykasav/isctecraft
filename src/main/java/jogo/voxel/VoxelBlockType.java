@@ -4,6 +4,7 @@ package jogo.voxel;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
 import jogo.framework.math.Vec3;
+import jogo.gameobject.item.TipoBloco;
 
 public abstract class VoxelBlockType {
 
@@ -37,6 +38,35 @@ public abstract class VoxelBlockType {
      */
     public boolean isGround() {
         return isSolid();
+    }
+
+    /**
+     * Quanto este bloco abranda quem anda por cima dele (ou dentro dele, no caso da água).
+     * Vale para o jogador e para os inimigos.
+     *
+     * @return fator a multiplicar pela velocidade (1 = normal)
+     */
+    public float getFatorVelocidade() {
+        return 1f;
+    }
+
+    /**
+     * Dano que este bloco faz a um inimigo que lhe toque (blocos de defesa).
+     *
+     * @return vida por segundo (0 = não fere)
+     */
+    public float getDanoPorSegundo() {
+        return 0f;
+    }
+
+    /**
+     * O bloco visto como item: o que larga quando é partido e o que se coloca a
+     * partir de um item {@link jogo.gameobject.item.Colocavel}.
+     *
+     * @return o tipo correspondente, ou null se este bloco não larga nada nem se coloca
+     */
+    public TipoBloco getTipoBloco() {
+        return null;
     }
 
     /**

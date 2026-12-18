@@ -19,14 +19,22 @@ import java.util.Random;
  * A árvore fica sempre a pelo menos {@link #RAIO_COPA} blocos da borda da célula, por isso
  * as copas de duas árvores vizinhas nunca se tocam.
  * <p>
+ * <b>Geração v2:</b> a probabilidade de uma célula ter árvore pode variar pelo mapa
+ * ({@link ProbabilidadeArvore}), o que dá zonas de mata cerrada e clareiras. O sorteio
+ * de cada célula continua a ser o mesmo; só muda o limite com que é comparado.
+ * <p>
  * Tal como o {@link GeradorTerreno}, esta classe só faz contas: não sabe nada de blocos.
  */
 public class GeradorArvores {
 
     /** Lado (em blocos) de cada célula; no máximo uma árvore por célula. */
     public static final int CELULA = 8;
-    /** Probabilidade de uma célula ter árvore (0 a 1). Maior = floresta mais densa. */
+    /** Probabilidade de uma célula ter árvore (0 a 1) quando é igual em todo o mapa. */
     public static final double PROBABILIDADE = 0.45;
+    /** Probabilidade nas clareiras (densidade 0), na geração v2. */
+    public static final double PROBABILIDADE_MINIMA = 0.08;
+    /** Probabilidade nas matas mais cerradas (densidade 1), na geração v2. */
+    public static final double PROBABILIDADE_MAXIMA = 0.85;
     /** Altura mínima do tronco (em blocos). */
     public static final int TRONCO_MIN = 4;
     /** Altura máxima do tronco (em blocos). */
@@ -57,13 +65,27 @@ public class GeradorArvores {
      * @return lista de árvores, sempre pela mesma ordem para a mesma seed
      */
     public List<Arvore> arvoresNaZona(int inicioX, int inicioZ, int tamanho) {
+        return arvoresNaZona(inicioX, inicioZ, tamanho, (x, z) -> PROBABILIDADE);
+    }
+
+    /**
+     * Como {@link #arvoresNaZona(int, int, int)}, mas com a probabilidade a variar pelo mapa.
+     *
+     * @param inicioX       primeira coordenada X da zona
+     * @param inicioZ       primeira coordenada Z da zona
+     * @param tamanho       lado da zona (em blocos)
+     * @param probabilidade probabilidade de árvore em cada sítio (vista no centro da célula)
+     * @return lista de árvores, sempre pela mesma ordem para a mesma seed
+     */
+    public List<Arvore> arvoresNaZona(int inicioX, int inicioZ, int tamanho, ProbabilidadeArvore probabilidade) {
         List<Arvore> arvores = new ArrayList<>();
         int fimX = inicioX + tamanho; // exclusivo
         int fimZ = inicioZ + tamanho;
 
         for (int celulaX = inicioX / CELULA; celulaX * CELULA < fimX; celulaX++) {
             for (int celulaZ = inicioZ / CELULA; celulaZ * CELULA < fimZ; celulaZ++) {
-                Arvore arvore = arvoreDaCelula(celulaX, celulaZ);
+                double p = probabilidade.em(celulaX * CELULA + CELULA / 2, celulaZ * CELULA + CELULA / 2);
+                Arvore arvore = arvoreDaCelula(celulaX, celulaZ, p);
                 if (arvore == null) {
                     continue;
                 }
@@ -77,10 +99,24 @@ public class GeradorArvores {
         return arvores;
     }
 
+    /**
+     * Passa a densidade da floresta (0 a 1) para a probabilidade de árvore, entre
+     * {@link #PROBABILIDADE_MINIMA} e {@link #PROBABILIDADE_MAXIMA}. A densidade do ruído
+     * fica quase sempre perto de 0,5, por isso estica-se o meio para haver clareiras
+     * e matas a sério.
+     *
+     * @param densidade de 0 (clareira) a 1 (mata cerrada)
+     * @return a probabilidade de uma célula ter árvore
+     */
+    public static double probabilidadeParaDensidade(double densidade) {
+        double t = Math.max(0, Math.min(1, (densidade - 0.3) / 0.4));
+        return PROBABILIDADE_MINIMA + (PROBABILIDADE_MAXIMA - PROBABILIDADE_MINIMA) * t;
+    }
+
     /** A árvore da célula (celulaX, celulaZ), ou null se a célula não tiver árvore. */
-    private Arvore arvoreDaCelula(int celulaX, int celulaZ) {
+    private Arvore arvoreDaCelula(int celulaX, int celulaZ, double probabilidade) {
         Random random = new Random(seedDaCelula(celulaX, celulaZ));
-        if (random.nextDouble() >= PROBABILIDADE) {
+        if (random.nextDouble() >= probabilidade) {
             return null;
         }
         // posição dentro da célula, longe da borda para a copa não tocar na da célula ao lado
@@ -107,5 +143,16 @@ public class GeradorArvores {
      * @param alturaTronco quantos blocos de tronco tem (entre {@link #TRONCO_MIN} e {@link #TRONCO_MAX})
      */
     public record Arvore(int x, int z, int alturaTronco) {
+    }
+
+    /** Probabilidade (0 a 1) de haver uma árvore num sítio do mapa. */
+    @FunctionalInterface
+    public interface ProbabilidadeArvore {
+        /**
+         * @param x coordenada X do mundo
+         * @param z coordenada Z do mundo
+         * @return a probabilidade nesse sítio
+         */
+        double em(int x, int z);
     }
 }

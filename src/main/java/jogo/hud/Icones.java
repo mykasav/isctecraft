@@ -12,6 +12,7 @@ import jogo.gameobject.item.Item;
 import jogo.gameobject.item.MeleeWeapon;
 import jogo.gameobject.item.ReinforcedSword;
 import jogo.gameobject.item.StoneAxe;
+import jogo.gameobject.item.SandItem;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
 import jogo.gameobject.item.WoodenSword;
@@ -208,6 +209,9 @@ public final class Icones {
     public Texture2D doItem(Item item) {
         if (item instanceof WoodItem) {
             return obter("madeira", TRONCO, "K", 0x2e1a0b, "E", 0xc79a5b, "r", 0x8a5a2b);
+        }
+        if (item instanceof SandItem) {
+            return obter("areia", PEDRA, "K", 0x5a4a28, "G", 0xd9c38a, "L", 0xf0e0b0, "D", 0xb89c5c);
         }
         if (item instanceof StoneItem) {
             return obter("pedra", PEDRA, "K", 0x1e1e22, "G", 0x8c8c94, "L", 0xc4c4cc, "D", 0x5a5a62);

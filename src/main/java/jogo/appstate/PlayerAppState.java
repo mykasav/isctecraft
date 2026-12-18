@@ -13,6 +13,7 @@ import com.jme3.renderer.Camera;
 import com.jme3.scene.Node;
 import jogo.gameobject.character.Player;
 import jogo.voxel.VoxelPalette;
+import jogo.voxel.VoxelWorld;
 
 public class PlayerAppState extends BaseAppState {
 
@@ -69,6 +70,24 @@ public class PlayerAppState extends BaseAppState {
 
         return world.getVoxelWorld().getBlock(blockX, blockY, blockZ)
                 == VoxelPalette.ICE_ID;
+    }
+
+    /**
+     * Quanto o chão abranda o jogador: o mais lento entre o bloco onde pisa (ex.: areia)
+     * e o bloco onde tem os pés (ex.: água).
+     */
+    private float fatorVelocidadeDoChao() {
+        if (world == null || world.getVoxelWorld() == null) {
+            return 1f;
+        }
+        VoxelWorld vw = world.getVoxelWorld();
+        Vector3f position = playerNode.getWorldTranslation();
+        int x = (int) FastMath.floor(position.x);
+        int z = (int) FastMath.floor(position.z);
+        int pes = (int) FastMath.floor(position.y + 0.05f);
+        int chao = (int) FastMath.floor(position.y - 0.95f);
+        return Math.min(vw.getPalette().get(vw.getBlock(x, pes, z)).getFatorVelocidade(),
+                vw.getPalette().get(vw.getBlock(x, chao, z)).getFatorVelocidade());
     }
 
     @Override
@@ -149,7 +168,7 @@ public class PlayerAppState extends BaseAppState {
             dir = computeWorldMove(wish).normalizeLocal();
         }
 
-        float speed = moveSpeed * (input.isSprinting() ? sprintMultiplier : 1f);
+        float speed = moveSpeed * (input.isSprinting() ? sprintMultiplier : 1f) * fatorVelocidadeDoChao();
 
         Vector3f targetVelocity = dir.mult(speed);
 

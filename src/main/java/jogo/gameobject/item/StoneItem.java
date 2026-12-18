@@ -7,7 +7,7 @@ package jogo.gameobject.item;
  * defensivas e estruturas para suportar os ataques noturnos.
  * </p>
  */
-public class StoneItem extends Item implements Stackable {
+public class StoneItem extends Item implements Colocavel {
 
     /**
      * Quantidade de pedras nesta pilha de itens.
@@ -81,6 +81,12 @@ public class StoneItem extends Item implements Stackable {
      *
      * @return texto com o nome e a quantidade do item
      */
+    /** Pode ser colocado no mundo como bloco (tecla E). */
+    @Override
+    public TipoBloco getTipoBloco() {
+        return TipoBloco.PEDRA;
+    }
+
     @Override
     public String toString() {
         return getName() + " (Quantidade: " + quantity + ")";
