@@ -33,6 +33,7 @@ public abstract class Character extends GameObject {
         this.health = maxHealth;
     }
 
+    /** @return a vida atual, entre 0 e {@link #getMaxHealth()} */
     public int getHealth() { return health; }
 
     /** Muda a vida, limitada a 0..{@link #getMaxHealth()}. */
@@ -40,6 +41,7 @@ public abstract class Character extends GameObject {
         this.health = Math.max(0, Math.min(maxHealth, health));
     }
 
+    /** @return a vida máxima (e inicial) */
     public int getMaxHealth() { return maxHealth; }
 
     /**

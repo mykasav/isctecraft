@@ -19,6 +19,8 @@ import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.ciclo.Fase;
 import jogo.gameobject.ciclo.GestorFases;
+import jogo.gameobject.ciclo.OuvinteFimDeJogo;
+import jogo.gameobject.ciclo.ResultadoJogo;
 import jogo.gameobject.ciclo.OuvinteFases;
 import jogo.gameobject.combate.AtaqueCorpoACorpo;
 import jogo.gameobject.item.Colocavel;
@@ -35,6 +37,7 @@ import jogo.hud.PainelHud;
 import jogo.hud.SlotHud;
 import jogo.hud.TextoHud;
 import jogo.inventory.Inventory;
+import jogo.persistence.EntradaHighscore;
 
 import java.nio.ByteBuffer;
 import java.util.ArrayDeque;
@@ -51,13 +54,16 @@ import java.util.WeakHashMap;
  *   <li>em cima ao centro, a wave e quantos inimigos faltam e, por baixo, a vida do boss;</li>
  *   <li>em cima à direita, os points;</li>
  *   <li>em baixo, a vida, a arma com que o jogador bate e o inventário;</li>
- *   <li>no meio, a mira e os avisos ("A noite 3 chegou!", "Apanhaste Madeira x5").</li>
+ *   <li>no meio, a mira e os avisos ("A noite 3 chegou!", "Apanhaste Madeira x5");</li>
+ *   <li>quando o jogo acaba, o ecrã de fim por cima de tudo: vitória ou derrota,
+ *       o lugar no highscore e os melhores resultados.</li>
  * </ul>
  * Só lê o estado da camada de jogo ({@link Player}, {@link GestorFases},
  * {@link GestorWaves}); não muda nada. O HUD é desenhado num espaço de 720 píxeis
  * de altura e depois escalado, para ficar com o mesmo aspeto em qualquer resolução.
  */
-public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWaves, OuvinteMensagens {
+public class HudAppState extends BaseAppState
+        implements OuvinteFases, OuvinteWaves, OuvinteMensagens, OuvinteFimDeJogo {
 
     private static final float ALTURA_REFERENCIA = 720f;
     private static final float MARGEM = 14f;
@@ -74,6 +80,9 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private static final float LARGURA_BOSS = 420f;
     /** Avisos à espera de vez; se houver mais do que estes, os mais antigos perdem-se. */
     private static final int MAXIMO_AVISOS_EM_FILA = 3;
+    private static final float LARGURA_FIM = 560f;
+    /** Quantos resultados do top aparecem no ecrã de fim. */
+    private static final int LINHAS_TOP = 5;
 
     private static final ColorRGBA BRANCO = Desenho.cor(0xffffff);
     private static final ColorRGBA CINZENTO = Desenho.cor(0xb8bfcf);
@@ -162,6 +171,19 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private float duracaoAviso = DURACAO_AVISO;
     private final Deque<Aviso> avisosEmFila = new ArrayDeque<>();
 
+    // ecrã de fim de jogo (por cima de tudo)
+    private Node ecraFim;
+    private Geometry fundoFim;
+    private PainelHud painelFim;
+    private TextoHud tituloFim;
+    private TextoHud resumoFim;
+    private TextoHud lugarFim;
+    private TextoHud cabecalhoTop;
+    private TextoHud[] linhasTop;
+    private TextoHud rodapeFim;
+    private ResultadoJogo resultadoFim; // null enquanto o jogo decorre
+    private float tempoFim = 0f;
+
     /** Um aviso no meio do ecrã: título grande, subtítulo, a cor do título e quanto tempo fica. */
     private record Aviso(String titulo, String sub, ColorRGBA cor, float duracao) { }
 
@@ -206,6 +228,8 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         aviso.attachChild(tituloAviso);
         aviso.attachChild(subAviso);
         raiz.attachChild(aviso);
+
+        criarEcraFim(fonte);
 
         pointsAnteriores = jogador.getPointsBalance();
         pointsMostrados = pointsAnteriores;
@@ -257,6 +281,35 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         painelWave.attachChild(subWave);
         painelWave.attachChild(barraWave);
         raiz.attachChild(painelWave);
+    }
+
+    private void criarEcraFim(BitmapFont fonte) {
+        ecraFim = new Node("fimDeJogo");
+        fundoFim = Desenho.retangulo(assetManager, "fundoFim", Desenho.cor(0x000000, 0.8f));
+        painelFim = new PainelHud(assetManager, DOURADO);
+        tituloFim = new TextoHud(fonte, 2.6f);
+        resumoFim = new TextoHud(fonte, 1.05f);
+        lugarFim = new TextoHud(fonte, 1f);
+        cabecalhoTop = new TextoHud(fonte, 0.85f);
+        cabecalhoTop.setTexto("MELHORES RESULTADOS");
+        cabecalhoTop.setCor(CINZENTO);
+        rodapeFim = new TextoHud(fonte, 0.95f);
+        rodapeFim.setTexto("[R] jogar outra vez      [Esc] sair");
+        rodapeFim.setCor(BRANCO);
+        painelFim.attachChild(tituloFim);
+        painelFim.attachChild(resumoFim);
+        painelFim.attachChild(lugarFim);
+        painelFim.attachChild(cabecalhoTop);
+        painelFim.attachChild(rodapeFim);
+        linhasTop = new TextoHud[LINHAS_TOP];
+        for (int i = 0; i < linhasTop.length; i++) {
+            linhasTop[i] = new TextoHud(fonte, 0.9f);
+            painelFim.attachChild(linhasTop[i]);
+        }
+        ecraFim.attachChild(fundoFim);
+        ecraFim.attachChild(painelFim);
+        raiz.attachChild(ecraFim);
+        ecraFim.setCullHint(Node.CullHint.Always);
     }
 
     private void criarPainelBoss(BitmapFont fonte) {
@@ -317,6 +370,7 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         atualizarVida(tpf);
         atualizarInventario();
         atualizarAviso(tpf);
+        atualizarEcraFim(tpf);
     }
 
     /** O HUD é desenhado para 720 de altura; noutras resoluções escala-se tudo de uma vez. */
@@ -635,6 +689,9 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
 
     /** Põe um aviso na fila, com a duração dada: aparece quando os anteriores acabarem. */
     private void mostrarAviso(String titulo, String sub, ColorRGBA cor, float duracao) {
+        if (resultadoFim != null) {
+            return; // com o ecrã de fim à frente, os avisos já não interessam
+        }
         if (avisosEmFila.size() >= MAXIMO_AVISOS_EM_FILA) {
             avisosEmFila.removeFirst();
         }
@@ -723,6 +780,103 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         } else {
             mostrarAviso(boss.getName() + " derrotado!", "+" + boss.getPontos() + " points", DOURADO);
         }
+    }
+
+    // ---------------------------------------------------------------- fim de jogo
+
+    /** Ecrã de fim: escurece o jogo e mostra o resultado e o top, a aparecer devagar. */
+    private void atualizarEcraFim(float tpf) {
+        if (resultadoFim == null) {
+            ecraFim.setCullHint(Node.CullHint.Always);
+            return;
+        }
+        ecraFim.setCullHint(Node.CullHint.Inherit);
+        tempoFim += tpf;
+        float alfa = Math.min(1f, tempoFim / 0.6f);
+        Desenho.colocar(fundoFim, 0f, 0f, largura, altura, 10f);
+        Desenho.mudarCor(fundoFim, Desenho.cor(0x000000, 0.8f * alfa));
+        for (TextoHud t : new TextoHud[]{tituloFim, resumoFim, lugarFim, cabecalhoTop, rodapeFim}) {
+            t.setAlfa(alfa);
+        }
+        for (TextoHud t : linhasTop) {
+            t.setAlfa(alfa);
+        }
+        // o rodapé pisca devagar, para se ver que se pode recomeçar
+        rodapeFim.setAlfa(alfa * (0.65f + 0.35f * FastMath.sin(tempo * 3f)));
+
+        // de cima para baixo, centrado no painel
+        float w = LARGURA_FIM;
+        float y = 0f;
+        float[] posicoes = new float[5 + linhasTop.length];
+        TextoHud[] ordem = new TextoHud[]{tituloFim, resumoFim, lugarFim, cabecalhoTop};
+        float[] espacoDepois = {6f, 2f, 18f, 4f};
+        int k = 0;
+        for (int i = 0; i < ordem.length; i++) {
+            posicoes[k++] = y;
+            y += ordem[i].getAltura() + espacoDepois[i];
+        }
+        for (TextoHud linha : linhasTop) {
+            posicoes[k++] = y;
+            y += linha.getAltura() + 1f;
+        }
+        y += 16f;
+        posicoes[k] = y;
+        y += rodapeFim.getAltura();
+        float h = y + 44f;
+
+        painelFim.setTamanho(w, h);
+        painelFim.setLocalTranslation((largura - w) / 2f, (altura - h) / 2f, 11f);
+        float topo = h - 22f;
+        k = 0;
+        for (TextoHud t : ordem) {
+            t.colocarCentrado(w / 2f, topo - posicoes[k++], 1f);
+        }
+        for (TextoHud linha : linhasTop) {
+            linha.colocarCentrado(w / 2f, topo - posicoes[k++], 1f);
+        }
+        rodapeFim.colocarCentrado(w / 2f, topo - posicoes[k], 1f);
+    }
+
+    @Override
+    public void aoAcabarJogo(ResultadoJogo resultado) {
+        resultadoFim = resultado;
+        tempoFim = 0f;
+        avisosEmFila.clear();
+        tempoAviso = 0f;
+
+        EntradaHighscore e = resultado.entrada();
+        boolean venceu = resultado.venceu();
+        tituloFim.setTexto(venceu ? "VITORIA!" : "MORRESTE");
+        tituloFim.setCor(venceu ? DOURADO : VERMELHO);
+        painelFim.setCorRisca(venceu ? DOURADO : VERMELHO);
+        resumoFim.setTexto((venceu ? "Salvaste a floresta" : "Chegaste a wave " + e.getWave())
+                + "  -  " + e.getPontuacao() + " points");
+        resumoFim.setCor(BRANCO);
+        if (resultado.lugar() == 1) {
+            lugarFim.setTexto("NOVO RECORDE! 1.o lugar no top");
+            lugarFim.setCor(DOURADO);
+        } else if (resultado.entrouNoTop()) {
+            lugarFim.setTexto(resultado.lugar() + ".o lugar no top");
+            lugarFim.setCor(VERDE);
+        } else {
+            lugarFim.setTexto("Nao entrou no top");
+            lugarFim.setCor(CINZENTO);
+        }
+        for (int i = 0; i < linhasTop.length; i++) {
+            if (i < resultado.top().size()) {
+                linhasTop[i].setTexto((i + 1) + ".  " + resultado.top().get(i));
+                linhasTop[i].setCor(i + 1 == resultado.lugar() ? DOURADO : BRANCO);
+            } else {
+                linhasTop[i].setTexto(i == 0 ? "(sem resultados)" : "");
+                linhasTop[i].setCor(CINZENTO);
+            }
+        }
+    }
+
+    @Override
+    public void aoRecomecarJogo() {
+        resultadoFim = null;
+        mostrarAviso("Novo jogo", "Prepara-te: a primeira noite chega daqui a pouco", AMARELO_DIA);
     }
 
     // ---------------------------------------------------------------- ajudas
