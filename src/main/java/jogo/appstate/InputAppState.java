@@ -25,6 +25,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private volatile boolean skipDayRequested;
     private volatile boolean saveRequested;
     private volatile boolean loadRequested;
+    private volatile boolean nextRecipeRequested;
+    private volatile boolean nextOfferRequested;
+    private volatile boolean confirmRequested;
     private float mouseDX, mouseDY;
     private boolean mouseCaptured = true;
 
@@ -50,8 +53,12 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("SkipDay", new KeyTrigger(KeyInput.KEY_N));
         im.addMapping("SaveGame", new KeyTrigger(KeyInput.KEY_K));
         im.addMapping("LoadGame", new KeyTrigger(KeyInput.KEY_P));
+        // Crafting e loja (jogo): C = receita seguinte, B = artigo seguinte, F = confirmar
+        im.addMapping("NextRecipe", new KeyTrigger(KeyInput.KEY_C));
+        im.addMapping("NextOffer", new KeyTrigger(KeyInput.KEY_B));
+        im.addMapping("Confirm", new KeyTrigger(KeyInput.KEY_F));
 
-        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame");
+        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame", "NextRecipe", "NextOffer", "Confirm");
         im.addListener(this, "MouseX+", "MouseX-", "MouseY+", "MouseY-");
     }
 
@@ -127,6 +134,15 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
             }
             case "LoadGame" -> {
                 if (isPressed) loadRequested = true;
+            }
+            case "NextRecipe" -> {
+                if (isPressed) nextRecipeRequested = true;
+            }
+            case "NextOffer" -> {
+                if (isPressed) nextOfferRequested = true;
+            }
+            case "Confirm" -> {
+                if (isPressed) confirmRequested = true;
             }
         }
     }
@@ -207,6 +223,27 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public boolean consumeLoadRequested() {
         boolean r = loadRequested;
         loadRequested = false;
+        return r;
+    }
+
+    /** @return true (uma vez) se a tecla C foi carregada: escolher a receita seguinte */
+    public boolean consumeNextRecipeRequested() {
+        boolean r = nextRecipeRequested;
+        nextRecipeRequested = false;
+        return r;
+    }
+
+    /** @return true (uma vez) se a tecla B foi carregada: escolher o artigo seguinte da loja */
+    public boolean consumeNextOfferRequested() {
+        boolean r = nextOfferRequested;
+        nextOfferRequested = false;
+        return r;
+    }
+
+    /** @return true (uma vez) se a tecla F foi carregada: fabricar ou comprar o que está escolhido */
+    public boolean consumeConfirmRequested() {
+        boolean r = confirmRequested;
+        confirmRequested = false;
         return r;
     }
 

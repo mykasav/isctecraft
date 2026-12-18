@@ -7,6 +7,8 @@ import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Inimigo;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.ciclo.OuvinteFases;
+import jogo.gameobject.item.Item;
+import jogo.loot.LootTable;
 
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -40,6 +42,7 @@ public class GestorWaves implements OuvinteFases, Updatable {
     private final Terreno terreno;
     private final PlanoWaves plano;
     private final Random random;
+    private final LootTable lootTable;
     private final List<Inimigo> inimigosVivos = new ArrayList<>();
     private final List<OuvinteWaves> ouvintes = new ArrayList<>();
 
@@ -68,7 +71,22 @@ public class GestorWaves implements OuvinteFases, Updatable {
      */
     public GestorWaves(GameRegistry registry, Player jogador, Terreno terreno,
                        PlanoWaves plano, Random random) {
-        if (registry == null || jogador == null || terreno == null || plano == null || random == null) {
+        this(registry, jogador, terreno, plano, random, new LootTable(random));
+    }
+
+    /**
+     * @param registry  onde os inimigos e drops são registados
+     * @param jogador   alvo dos inimigos e quem recebe os points
+     * @param terreno   chão onde os inimigos aparecem e andam
+     * @param plano     que inimigos criar em cada wave
+     * @param random    gerador para as posições de spawn e a escolha dos inimigos
+     * @param lootTable tabela de loot usada quando um inimigo morre
+     * @throws IllegalArgumentException se algum argumento for null
+     */
+    public GestorWaves(GameRegistry registry, Player jogador, Terreno terreno,
+                       PlanoWaves plano, Random random, LootTable lootTable) {
+        if (registry == null || jogador == null || terreno == null
+                || plano == null || random == null || lootTable == null) {
             throw new IllegalArgumentException("Nenhum argumento do GestorWaves pode ser null");
         }
         this.registry = registry;
@@ -76,6 +94,7 @@ public class GestorWaves implements OuvinteFases, Updatable {
         this.terreno = terreno;
         this.plano = plano;
         this.random = random;
+        this.lootTable = lootTable;
     }
 
     @Override
@@ -132,6 +151,7 @@ public class GestorWaves implements OuvinteFases, Updatable {
                 registry.remove(inimigo);
                 waveAtual.registarMorto();
                 jogador.addPoints(inimigo.getPontos());
+                largarLoot(inimigo);
                 if (inimigo == bossAtual) {
                     Boss derrotado = bossAtual;
                     bossAtual = null;
@@ -141,6 +161,20 @@ public class GestorWaves implements OuvinteFases, Updatable {
                 }
             }
         }
+    }
+
+    private void largarLoot(Inimigo inimigo) {
+        lootTable.rollDrop().ifPresent(resultado -> {
+            Item drop = resultado.getItem();
+            drop.setPosition(
+                    inimigo.getPosition().x,
+                    inimigo.getPosition().y + 0.35f,
+                    inimigo.getPosition().z
+            );
+            registry.add(drop);
+            System.out.println("[Loot][" + resultado.getRarity().getDisplayName() + "] "
+                    + inimigo.getName() + " deixou cair: " + drop);
+        });
     }
 
     /** @return true se criou um inimigo (false se não encontrou sítio para ele; tenta no frame seguinte) */

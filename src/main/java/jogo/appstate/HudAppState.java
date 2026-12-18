@@ -13,6 +13,7 @@ import com.jme3.texture.Texture;
 import com.jme3.texture.Texture2D;
 import com.jme3.texture.image.ColorSpace;
 import com.jme3.texture.image.ImageRaster;
+import jogo.acoes.OuvinteMensagens;
 import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.ciclo.Fase;
@@ -48,13 +49,13 @@ import java.util.WeakHashMap;
  *   <li>em cima ao centro, a wave e quantos inimigos faltam e, por baixo, a vida do boss;</li>
  *   <li>em cima à direita, os points;</li>
  *   <li>em baixo, a vida, a arma com que o jogador bate e o inventário;</li>
- *   <li>no meio, a mira e os avisos ("A noite 3 chegou!").</li>
+ *   <li>no meio, a mira e os avisos ("A noite 3 chegou!", "Apanhaste Madeira x5").</li>
  * </ul>
  * Só lê o estado da camada de jogo ({@link Player}, {@link GestorFases},
  * {@link GestorWaves}); não muda nada. O HUD é desenhado num espaço de 720 píxeis
  * de altura e depois escalado, para ficar com o mesmo aspeto em qualquer resolução.
  */
-public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWaves {
+public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWaves, OuvinteMensagens {
 
     private static final float ALTURA_REFERENCIA = 720f;
     private static final float MARGEM = 14f;
@@ -62,6 +63,8 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private static final float LARGURA_VIDA = 220f;
 
     private static final float DURACAO_AVISO = 4f;
+    /** Os avisos das ações (apanhar, fabricar, comprar) duram menos, para não taparem os da noite. */
+    private static final float DURACAO_AVISO_ACAO = 2.2f;
     private static final float ENTRADA_AVISO = 0.3f;
     private static final float SAIDA_AVISO = 0.7f;
     private static final float DURACAO_POPUP = 1.4f;
@@ -152,10 +155,11 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private TextoHud tituloAviso;
     private TextoHud subAviso;
     private float tempoAviso = 0f;
+    private float duracaoAviso = DURACAO_AVISO;
     private final Deque<Aviso> avisosEmFila = new ArrayDeque<>();
 
-    /** Um aviso no meio do ecrã: título grande, subtítulo e a cor do título. */
-    private record Aviso(String titulo, String sub, ColorRGBA cor) { }
+    /** Um aviso no meio do ecrã: título grande, subtítulo, a cor do título e quanto tempo fica. */
+    private record Aviso(String titulo, String sub, ColorRGBA cor, float duracao) { }
 
     /**
      * @param guiNode       nó do motor onde se desenha a interface
@@ -607,10 +611,15 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
 
     /** Põe um aviso na fila: aparece quando os anteriores acabarem. */
     private void mostrarAviso(String titulo, String sub, ColorRGBA cor) {
+        mostrarAviso(titulo, sub, cor, DURACAO_AVISO);
+    }
+
+    /** Põe um aviso na fila, com a duração dada: aparece quando os anteriores acabarem. */
+    private void mostrarAviso(String titulo, String sub, ColorRGBA cor, float duracao) {
         if (avisosEmFila.size() >= MAXIMO_AVISOS_EM_FILA) {
             avisosEmFila.removeFirst();
         }
-        avisosEmFila.addLast(new Aviso(titulo, sub, cor));
+        avisosEmFila.addLast(new Aviso(titulo, sub, cor, duracao));
     }
 
     private void atualizarAviso(float tpf) {
@@ -620,14 +629,15 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
             tituloAviso.setCor(proximo.cor());
             subAviso.setTexto(proximo.sub());
             subAviso.setCor(BRANCO);
-            tempoAviso = DURACAO_AVISO;
+            tempoAviso = proximo.duracao();
+            duracaoAviso = proximo.duracao();
         }
         if (tempoAviso <= 0f) {
             aviso.setCullHint(Node.CullHint.Always);
             return;
         }
         tempoAviso -= tpf;
-        float passou = DURACAO_AVISO - tempoAviso;
+        float passou = duracaoAviso - tempoAviso;
         float entrada = Math.min(1f, passou / ENTRADA_AVISO);
         float alfa = Math.min(entrada, Math.max(0f, tempoAviso / SAIDA_AVISO));
         // entra um pouco maior e encolhe para o tamanho normal
@@ -661,6 +671,11 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         mostrarAviso("Amanheceu - Dia " + dia,
                 "Tens " + formatarTempo(gestorFases.getTempoRestante()) + " para te preparares",
                 Desenho.cor(0xffd966));
+    }
+
+    @Override
+    public void aoMostrarMensagem(String titulo, String detalhe, boolean sucesso) {
+        mostrarAviso(titulo, detalhe, sucesso ? VERDE : VERMELHO, DURACAO_AVISO_ACAO);
     }
 
     @Override
