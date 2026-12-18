@@ -127,14 +127,7 @@ public class PlayerAppState extends BaseAppState {
         Vector3f feet = playerNode.getWorldTranslation();
         player.setPosition(feet.x, feet.y, feet.z);
 
-        // killed by enemies: back to spawn with full health
-        if (!player.estaVivo()) {
-            System.out.println("[Combate] Morreste! Voltas ao spawn.");
-            player.setHealth(player.getMaxHealth());
-            if (world != null) spawnPosition = world.getRecommendedSpawnPosition();
-            respawn();
-        }
-
+        // morrer acaba o jogo (GestorFimDeJogo): o jogo é pausado e o jogador só renasce num jogo novo
         // respawn on request
         if (input.consumeRespawnRequested()) {
             // refresh spawn from world in case terrain changed
@@ -244,8 +237,20 @@ public class PlayerAppState extends BaseAppState {
     @Override
     protected void onEnable() { }
 
+    /** Com o jogo pausado (fim de jogo) o corpo deixa de andar na última direção. */
     @Override
-    protected void onDisable() { }
+    protected void onDisable() {
+        if (characterControl != null) {
+            characterControl.setWalkDirection(Vector3f.ZERO);
+        }
+        horizontalVelocity.set(Vector3f.ZERO);
+    }
+
+    /** Volta ao spawn (num jogo novo), a olhar para o chão como no início. */
+    public void renascer() {
+        if (world != null) spawnPosition = world.getRecommendedSpawnPosition();
+        if (characterControl != null) respawn();
+    }
 
     public void refreshPhysics() {
         if (characterControl != null) {

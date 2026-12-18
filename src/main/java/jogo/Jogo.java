@@ -27,21 +27,30 @@ import jogo.gameobject.character.Player;
 import jogo.gameobject.character.VendorNpc;
 import jogo.gameobject.ciclo.Fase;
 import jogo.gameobject.ciclo.GestorFases;
+import jogo.gameobject.ciclo.GestorFimDeJogo;
 import jogo.gameobject.combate.AtaqueCorpoACorpo;
 import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.StoneItem;
 import jogo.gameobject.item.WoodItem;
 import jogo.gameobject.wave.GestorWaves;
+import jogo.persistence.GestorHighscores;
 import jogo.persistence.SaveData;
 import jogo.persistence.SaveException;
 import jogo.persistence.SaveManager;
 import jogo.voxel.TerrenoVoxel;
 
 /**
- * Main application entry.
+ * Ponto de entrada do jogo: cria o motor e liga os sistemas da camada de jogo
+ * (jogador, combate, waves, ciclo dia/noite, crafting, construção, fim de jogo)
+ * aos AppStates que os desenham e lhes dão input.
  */
 public class Jogo extends SimpleApplication {
 
+    /**
+     * Arranca o jogo numa janela de 1280x720.
+     *
+     * @param args não são usados
+     */
     public static void main(String[] args) {
         // LWJGL's legacy memory backend uses deprecated sun.misc.Unsafe APIs.
         // FFM is available on Java 25+; preserve explicit user backend choices.
@@ -71,6 +80,10 @@ public class Jogo extends SimpleApplication {
     private GestorAcoes gestorAcoes;
     private SistemaConstrucao construcao;
     private GestorFases gestorFases;
+    private GestorFimDeJogo fimDeJogo;
+    private GameLogicAppState gameLogic;
+    private CombateAppState combate;
+    private CicloDiaNoiteAppState cicloDiaNoite;
     private SaveManager saveManager;
     private boolean npcCriado = false;
 
@@ -101,26 +114,34 @@ public class Jogo extends SimpleApplication {
 
         // Combate antes do mundo: um clique num inimigo é um ataque e não parte o bloco atrás dele
         AtaqueCorpoACorpo ataque = new AtaqueCorpoACorpo(jogador);
-        stateManager.attach(new CombateAppState(rootNode, cam, input, renderIndex, ataque));
+        combate = new CombateAppState(rootNode, cam, input, renderIndex, ataque);
+        stateManager.attach(combate);
 
         world = new WorldAppState(rootNode, assetManager, physicsSpace, cam, input);
         stateManager.attach(world);
 
         stateManager.attach(new RenderAppState(rootNode, assetManager, registry, renderIndex));
-        GameLogicAppState gameLogic = new GameLogicAppState(registry);
+        gameLogic = new GameLogicAppState(registry);
         stateManager.attach(gameLogic);
         InteractionAppState interacao = new InteractionAppState(rootNode, cam, input, renderIndex, world);
         stateManager.attach(interacao);
 
         // Ciclo dia/noite: o gestor (camada de jogo) decide a fase, o AppState trata das luzes e do céu
         gestorFases = new GestorFases();
-        stateManager.attach(new CicloDiaNoiteAppState(gestorFases, world, input));
+        cicloDiaNoite = new CicloDiaNoiteAppState(gestorFases, world, input);
+        stateManager.attach(cicloDiaNoite);
 
         // Waves: cada noite traz uma wave; os inimigos andam no terreno de voxels
         terreno = new TerrenoVoxel(world::getVoxelWorld);
         GestorWaves gestorWaves = new GestorWaves(registry, jogador, terreno);
         gestorFases.adicionarOuvinte(gestorWaves);
         gameLogic.adicionarSistema(gestorWaves);
+
+        // Fim de jogo: morrer ou vencer o boss final regista o resultado no highscore e pausa o jogo
+        fimDeJogo = new GestorFimDeJogo(jogador, gestorFases, new GestorHighscores("saves/highscores.txt"));
+        gestorWaves.adicionarOuvinte(fimDeJogo);
+        gameLogic.adicionarSistema(fimDeJogo);
+        fimDeJogo.adicionarOuvinte(resultado -> pausarJogo(true));
 
         // Apanhar itens do chão (automático, ao passar por cima) e crafting/loja pelas teclas C, B e F
         SistemaRecolha recolha = new SistemaRecolha(registry, jogador);
@@ -163,6 +184,7 @@ public class Jogo extends SimpleApplication {
         recolha.adicionarOuvinte(hud);
         gestorAcoes.adicionarOuvinte(hud);
         construcao.adicionarOuvinte(hud);
+        fimDeJogo.adicionarOuvinte(hud);
     }
 
     @Override
@@ -195,6 +217,16 @@ public class Jogo extends SimpleApplication {
             registry.add(stone);
 
             npcCriado = true;
+        }
+
+        // Depois do fim do jogo só conta o R (jogar outra vez); o resto fica parado
+        if (fimDeJogo.isAcabado()) {
+            if (input.consumeRespawnRequested()) {
+                fimDeJogo.recomecar();
+                playerAppState.renascer();
+                pausarJogo(false);
+            }
+            return;
         }
 
         if (input != null) {
@@ -234,5 +266,16 @@ public class Jogo extends SimpleApplication {
                 System.err.println("[Load] Erro ao carregar save: " + e.getMessage());
             }
         }
+    }
+
+    /**
+     * Pausa (ou retoma) o jogo: a lógica dos objetos e das waves, o ciclo dia/noite,
+     * o combate e o movimento do jogador. O HUD continua a ser desenhado.
+     */
+    private void pausarJogo(boolean pausar) {
+        gameLogic.setEnabled(!pausar);
+        cicloDiaNoite.setEnabled(!pausar);
+        combate.setEnabled(!pausar);
+        playerAppState.setEnabled(!pausar);
     }
 }
