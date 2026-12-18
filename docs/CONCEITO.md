@@ -58,11 +58,11 @@ Todos os inimigos são uma máquina de estados (`EstadoInimigo`): cada tipo deci
 
 ## A decidir em grupo
 
-- [ ] Lista final dos ≥ 4 blocos novos e a propriedade funcional de cada um
+- [x] Lista final dos ≥ 4 blocos novos e a propriedade funcional de cada um — 8 blocos, ver `docs/GERACAO.md`
 - [x] Tipos de inimigos (≥ 2) e como se distinguem (velocidade, vida, dano, comportamento) — ver "Inimigos e bosses"
-- [ ] Os 2 aliados (vendedor + ?)
-- [ ] As ≥ 4 receitas de crafting
-- [ ] Catálogo e preços da shop
+- [x] Os 2 aliados — Vendedor (loja com points, tecla B/F) e Curandeiro (segue o jogador e cura-o)
+- [x] As ≥ 4 receitas de crafting — 5: Espada de Madeira (3 madeira), Machado de Pedra (2 madeira + 3 pedra), Barricada (2 madeira + 2 pedra), Poção de Vida (1 essência noturna + 1 madeira), Lança de Caçador (2 madeira + 2 pedra + 1 presa de monstro)
+- [x] Catálogo e preços da shop — Poção de Vida 30, Espada Reforçada 100, Pacote de Madeira (x5) 20, Pacote de Pedra (x5) 25
 - [x] O que torna cada boss diferente — ver "Inimigos e bosses"
-- [ ] Critério exato do highscore (ex.: wave alcançada, depois pontuação, depois tempo)
+- [x] Critério exato do highscore — quem venceu, depois wave alcançada, depois pontuação total, em empate o mais antigo (top 10, `docs/FORMATO_SAVE.md`)
 - [ ] Nome final do jogo

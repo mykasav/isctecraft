@@ -1,0 +1,418 @@
+@startuml uml_final
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+set separator none
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam ranksep 60
+skinparam nodesep 40
+skinparam class {
+  BackgroundColor #FDFDFD
+  BorderColor #555555
+  ArrowColor #444444
+}
+title IscteCraft: diagrama de classes final (camada de jogo)
+
+' ================================================================ base
+package "gameobject" {
+  abstract class GameObject {
+    # name : String
+    # position : Vec3
+    + getName() : String
+    + getPosition() : Vec3
+    + setPosition(x, y, z)
+  }
+  interface Updatable {
+    + update(tpf : float)
+  }
+  interface Interactable {
+    + onInteract()
+  }
+  interface Terreno {
+    + getAlturaChao(x, z) : float
+    + dentroDosLimites(x, z) : boolean
+    + getFatorVelocidade(x, z) : float
+    + getDanoPorSegundo(x, z) : float
+  }
+}
+
+' ================================================================ personagens
+package "gameobject.character" {
+  abstract class Character {
+    - maxHealth : int
+    - health : int
+    + receberDano(dano : int)
+    + estaVivo() : boolean
+  }
+  class Player {
+    - totalScore : int
+    - pointsBalance : int
+    + addPoints(n : int)
+    + spendPoints(n : int)
+    + restaurarPontos(total, saldo)
+  }
+
+  abstract class AllyNpc {
+    - role : String
+    - dialogue : String
+    + update(tpf) {final}
+    # {abstract} updateAI(tpf)
+    + onInteract()
+  }
+  class VendorNpc {
+    + sellTo(p : Player, oferta : String) : Item
+  }
+  class HealerNpc {
+    - state : State
+    + healTarget() : int
+  }
+
+  abstract class Inimigo {
+    - estado : EstadoInimigo
+    - tempoNoEstado : float
+    - dano : int
+    - velocidade : float
+    + update(tpf) {final}
+    # {abstract} atualizarIA(tpf)
+    # mudarEstado(e : EstadoInimigo)
+    # andarAte(destino, tpf, fator) : boolean
+    # afastarDe(ponto, tpf, fator) : boolean
+    # atacarAlvo() : boolean
+    + {abstract} getAparencia() : Aparencia
+    + recolherInvocados() : List<Inimigo>
+  }
+  enum EstadoInimigo {
+    PARADO
+    PERSEGUIR
+    ATACAR
+    RECUAR
+    PREPARAR
+    INVESTIDA
+    INVOCAR
+    DESCANSAR
+  }
+  class Aparencia <<record>> {
+    corCorpo, corOlhos : int
+    largura, altura, comprimento : float
+  }
+  class Zombie
+  class Aranha
+  abstract class Boss {
+    + getFase() : int
+    + getNumeroFases() : int
+    + isEnfurecido() : boolean
+    + {abstract} getDica() : String
+    # golpeEmArea(raio, dano) : boolean
+    # invocar(f : FabricaInimigos, n : int)
+  }
+  class Brutamontes
+  class RainhaAranha
+  class SenhorDaFloresta
+}
+
+' ================================================================ itens
+package "gameobject.item" {
+  abstract class Item
+  interface Stackable {
+    + getQuantity() : int
+    + setQuantity(n : int)
+    + add(n : int)
+  }
+  interface Colocavel {
+    + getTipoBloco() : TipoBloco
+  }
+  enum TipoBloco {
+    MADEIRA
+    PEDRA
+    AREIA
+    BARRICADA
+    + criarItem(n : int) : Item
+  }
+  abstract class MeleeWeapon {
+    - damage : int
+    - durability : int
+    + consumeDurability() : boolean
+  }
+  class WoodenSword
+  class StoneAxe
+  class HunterSpear
+  class ReinforcedSword
+  class WoodItem
+  class StoneItem
+  class SandItem
+  class BarricadeItem
+  class HealthPotion
+  class MonsterFangItem
+  class NightEssenceItem
+}
+
+' ================================================================ combate, ciclo, waves
+package "gameobject.combate" {
+  interface Danificavel {
+    + receberDano(dano : int)
+    + estaVivo() : boolean
+  }
+  class AtaqueCorpoACorpo {
+    + atacar(alvo : Danificavel) : int
+    + getArmaAtual() : MeleeWeapon
+  }
+}
+
+package "gameobject.ciclo" {
+  enum Fase {
+    DIA
+    NOITE
+  }
+  interface OuvinteFases {
+    + aoComecarNoite(n : int)
+    + aoComecarDia(n : int)
+  }
+  class GestorFases {
+    - fase : Fase
+    - numero : int
+    + saltarDia() : boolean
+    + restaurarEstado(fase, numero, tempo)
+  }
+  class GestorFimDeJogo {
+    - waveMaisAlta : int
+    + isAcabado() : boolean
+    + recomecar()
+  }
+  interface OuvinteFimDeJogo {
+    + aoAcabarJogo(r : ResultadoJogo)
+    + aoRecomecarJogo()
+  }
+  class ResultadoJogo <<record>> {
+    venceu : boolean
+    lugar : int
+  }
+}
+
+package "gameobject.wave" {
+  class GestorWaves {
+    + {static} TOTAL_WAVES = 25
+    + getWaveAtual() : Wave
+    + getBossAtual() : Boss
+  }
+  class Wave {
+    - numero : int
+    - totalInimigos : int
+    + temBoss() : boolean
+    + proximoEBoss() : boolean
+    + registarInvocado()
+    + getBonus() : int
+  }
+  class Dificuldade <<imutável>> {
+    + {static} daWave(n : int) : Dificuldade
+    + escalarVida(base) : int
+  }
+  class PlanoWaves {
+    + criarNormal(w, alvo, terreno, r) : Inimigo
+    + criarBoss(w, alvo, terreno) : Boss
+  }
+  interface FabricaInimigos <<functional>> {
+    + criar(d, alvo, terreno) : Inimigo
+  }
+  interface OuvinteWaves {
+    + aoComecarWave(w : Wave)
+    + aoTerminarWave(w, limpa, bonus)
+    + aoAparecerBoss(b : Boss)
+    + aoDerrotarBoss(b : Boss)
+  }
+}
+
+' ================================================================ sistemas
+package "inventory" {
+  class Inventory {
+    - capacity : int
+    + addItem(i : Item)
+    + removeItem(i : Item)
+    + consumeItem(nome, n)
+  }
+  class InventoryException
+  class InventoryFullException
+  class ItemNotFoundException
+}
+
+package "crafting" {
+  class CraftingManager {
+    + craft(id, inv : Inventory) : Item
+  }
+  class Recipe {
+    + canCraft(inv) : boolean
+    + createResult() : Item
+  }
+  class RecipeIngredient
+  class CraftingException
+  class InvalidRecipeException
+  class InsufficientResourcesException
+}
+
+package "shop" {
+  class Shop {
+    + buy(id, p : Player) : Item
+  }
+  class ShopOffer {
+    - priceInPoints : int
+  }
+  class ShopException
+  class InsufficientPointsException
+  class ShopItemNotFoundException
+}
+
+package "loot" {
+  class LootTable {
+    + rollDrop() : Optional<LootResult>
+  }
+  class LootEntry {
+    - weight : int
+  }
+  class LootResult
+  enum Rarity
+}
+
+package "acoes" {
+  abstract class Mensageiro {
+    # avisar(titulo, detalhe, sucesso)
+  }
+  interface OuvinteMensagens {
+    + aoMostrarMensagem(titulo, detalhe, sucesso)
+  }
+  class GestorAcoes {
+    + proximaReceita()
+    + proximoArtigo()
+    + confirmar()
+  }
+  class SistemaRecolha
+  class SistemaConstrucao {
+    + proximoBloco()
+    + colocar(l : LocalDeConstrucao) : boolean
+    + largarMaterial(tipo, x, y, z) : Item
+  }
+}
+
+package "persistence" {
+  class SaveManager {
+    + guardarJogo(p, seed, wave, fase, tempo)
+    + carregarDados() : SaveData
+  }
+  class SaveData
+  class SaveException
+  class SaveCorrompidoException
+  class GestorHighscores {
+    + registar(e : EntradaHighscore) : int
+    + carregar() : TabelaHighscores
+  }
+  class TabelaHighscores {
+    - fila : PriorityQueue<EntradaHighscore>
+    + adicionar(e) : int
+    + getTop() : List<EntradaHighscore>
+  }
+  class EntradaHighscore {
+    + compareTo(o) : int
+  }
+}
+
+' ================================================================ herança e interfaces
+GameObject <|-- Character
+GameObject <|-- Item
+Character <|-- Player
+Character <|-- AllyNpc
+Character <|-- Inimigo
+AllyNpc <|-- VendorNpc
+AllyNpc <|-- HealerNpc
+Updatable <|.. AllyNpc
+Interactable <|.. AllyNpc
+Interactable <|.. Item
+Updatable <|.. Inimigo
+Danificavel <|.. Inimigo
+Inimigo <|-- Zombie
+Inimigo <|-- Aranha
+Inimigo <|-- Boss
+Boss <|-- Brutamontes
+Boss <|-- RainhaAranha
+Boss <|-- SenhorDaFloresta
+
+Item <|-- MeleeWeapon
+MeleeWeapon <|-- WoodenSword
+MeleeWeapon <|-- StoneAxe
+MeleeWeapon <|-- HunterSpear
+MeleeWeapon <|-- ReinforcedSword
+Item <|-- WoodItem
+Item <|-- StoneItem
+Item <|-- SandItem
+Item <|-- BarricadeItem
+Item <|-- HealthPotion
+Item <|-- MonsterFangItem
+Item <|-- NightEssenceItem
+Stackable <|-- Colocavel
+Colocavel <|.. WoodItem
+Colocavel <|.. StoneItem
+Colocavel <|.. SandItem
+Colocavel <|.. BarricadeItem
+Stackable <|.. MonsterFangItem
+Stackable <|.. NightEssenceItem
+
+InventoryException <|-- InventoryFullException
+InventoryException <|-- ItemNotFoundException
+CraftingException <|-- InvalidRecipeException
+CraftingException <|-- InsufficientResourcesException
+ShopException <|-- InsufficientPointsException
+ShopException <|-- ShopItemNotFoundException
+SaveException <|-- SaveCorrompidoException
+
+Updatable <|.. GestorFases
+Updatable <|.. GestorWaves
+Updatable <|.. GestorFimDeJogo
+Updatable <|.. SistemaRecolha
+Updatable <|.. AtaqueCorpoACorpo
+OuvinteFases <|.. GestorWaves
+OuvinteWaves <|.. GestorFimDeJogo
+Mensageiro <|-- GestorAcoes
+Mensageiro <|-- SistemaRecolha
+Mensageiro <|-- SistemaConstrucao
+
+' ================================================================ associações
+Player *-- "1" Inventory
+Inventory o-- "0..*" Item
+Inimigo --> "1 alvo" Character
+Inimigo --> "1" Terreno
+Inimigo --> EstadoInimigo
+Inimigo ..> Aparencia
+Boss ..> FabricaInimigos : invoca lacaios
+HealerNpc --> Player
+VendorNpc *-- Shop
+Colocavel --> TipoBloco
+
+GestorFases --> Fase
+GestorFases --> "0..*" OuvinteFases
+GestorWaves --> "0..1" Wave
+GestorWaves --> PlanoWaves
+GestorWaves --> LootTable
+GestorWaves --> "0..*" Inimigo
+GestorWaves --> "0..*" OuvinteWaves
+Wave *-- Dificuldade
+PlanoWaves ..> FabricaInimigos
+GestorFimDeJogo --> GestorHighscores
+GestorFimDeJogo --> "0..*" OuvinteFimDeJogo
+GestorFimDeJogo ..> ResultadoJogo
+AtaqueCorpoACorpo --> Player
+AtaqueCorpoACorpo ..> Danificavel
+
+CraftingManager *-- "4..*" Recipe
+Recipe *-- "1..*" RecipeIngredient
+Shop *-- "0..*" ShopOffer
+LootTable *-- "0..*" LootEntry
+LootEntry --> Rarity
+LootTable ..> LootResult
+GestorAcoes --> CraftingManager
+GestorAcoes ..> VendorNpc
+Mensageiro --> "0..*" OuvinteMensagens
+SistemaConstrucao ..> TipoBloco
+
+SaveManager ..> Player
+SaveManager ..> SaveData
+GestorHighscores ..> TabelaHighscores
+TabelaHighscores o-- "0..N" EntradaHighscore
+@enduml

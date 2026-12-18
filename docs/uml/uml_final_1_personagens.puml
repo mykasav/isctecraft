@@ -1,0 +1,226 @@
+@startuml uml_final_1_personagens
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+set separator none
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam ranksep 60
+skinparam nodesep 40
+skinparam class {
+  BackgroundColor #FDFDFD
+  BorderColor #555555
+  ArrowColor #444444
+}
+title IscteCraft (1/2): personagens, combate, waves e ciclo dia/noite
+
+package "gameobject" {
+  abstract class GameObject {
+    # name : String
+    # position : Vec3
+    + getName() : String
+    + getPosition() : Vec3
+    + setPosition(x, y, z)
+  }
+  interface Updatable {
+    + update(tpf : float)
+  }
+  interface Interactable {
+    + onInteract()
+  }
+  interface Terreno {
+    + getAlturaChao(x, z) : float
+    + dentroDosLimites(x, z) : boolean
+    + getFatorVelocidade(x, z) : float
+    + getDanoPorSegundo(x, z) : float
+  }
+}
+
+package "gameobject.character" {
+  abstract class Character {
+    - maxHealth : int
+    - health : int
+    + receberDano(dano : int)
+    + estaVivo() : boolean
+  }
+  class Player {
+    - totalScore : int
+    - pointsBalance : int
+    + addPoints(n : int)
+    + spendPoints(n : int)
+    + restaurarPontos(total, saldo)
+  }
+
+  abstract class AllyNpc {
+    - role : String
+    - dialogue : String
+    + update(tpf) {final}
+    # {abstract} updateAI(tpf)
+    + onInteract()
+  }
+  class VendorNpc {
+    + sellTo(p : Player, oferta : String) : Item
+  }
+  class HealerNpc {
+    - state : State
+    + healTarget() : int
+  }
+
+  abstract class Inimigo {
+    - estado : EstadoInimigo
+    - tempoNoEstado : float
+    - dano : int
+    - velocidade : float
+    + update(tpf) {final}
+    # {abstract} atualizarIA(tpf)
+    # mudarEstado(e : EstadoInimigo)
+    # andarAte(destino, tpf, fator) : boolean
+    # afastarDe(ponto, tpf, fator) : boolean
+    # atacarAlvo() : boolean
+    + {abstract} getAparencia() : Aparencia
+    + recolherInvocados() : List<Inimigo>
+  }
+  enum EstadoInimigo {
+    PARADO
+    PERSEGUIR
+    ATACAR
+    RECUAR
+    PREPARAR
+    INVESTIDA
+    INVOCAR
+    DESCANSAR
+  }
+  class Aparencia <<record>> {
+    corCorpo, corOlhos : int
+    largura, altura, comprimento : float
+  }
+  class Zombie
+  class Aranha
+  abstract class Boss {
+    + getFase() : int
+    + getNumeroFases() : int
+    + isEnfurecido() : boolean
+    + {abstract} getDica() : String
+    # golpeEmArea(raio, dano) : boolean
+    # invocar(f : FabricaInimigos, n : int)
+  }
+  class Brutamontes
+  class RainhaAranha
+  class SenhorDaFloresta
+}
+
+package "gameobject.combate" {
+  interface Danificavel {
+    + receberDano(dano : int)
+    + estaVivo() : boolean
+  }
+  class AtaqueCorpoACorpo {
+    + atacar(alvo : Danificavel) : int
+    + getArmaAtual() : MeleeWeapon
+  }
+}
+
+package "gameobject.ciclo" {
+  enum Fase {
+    DIA
+    NOITE
+  }
+  interface OuvinteFases {
+    + aoComecarNoite(n : int)
+    + aoComecarDia(n : int)
+  }
+  class GestorFases {
+    - fase : Fase
+    - numero : int
+    + saltarDia() : boolean
+    + restaurarEstado(fase, numero, tempo)
+  }
+  class GestorFimDeJogo {
+    - waveMaisAlta : int
+    + isAcabado() : boolean
+    + recomecar()
+  }
+  interface OuvinteFimDeJogo {
+    + aoAcabarJogo(r : ResultadoJogo)
+    + aoRecomecarJogo()
+  }
+  class ResultadoJogo <<record>> {
+    venceu : boolean
+    lugar : int
+  }
+}
+
+package "gameobject.wave" {
+  class GestorWaves {
+    + {static} TOTAL_WAVES = 25
+    + getWaveAtual() : Wave
+    + getBossAtual() : Boss
+  }
+  class Wave {
+    - numero : int
+    - totalInimigos : int
+    + temBoss() : boolean
+    + proximoEBoss() : boolean
+    + registarInvocado()
+    + getBonus() : int
+  }
+  class Dificuldade <<imutável>> {
+    + {static} daWave(n : int) : Dificuldade
+    + escalarVida(base) : int
+  }
+  class PlanoWaves {
+    + criarNormal(w, alvo, terreno, r) : Inimigo
+    + criarBoss(w, alvo, terreno) : Boss
+  }
+  interface FabricaInimigos <<functional>> {
+    + criar(d, alvo, terreno) : Inimigo
+  }
+  interface OuvinteWaves {
+    + aoComecarWave(w : Wave)
+    + aoTerminarWave(w, limpa, bonus)
+    + aoAparecerBoss(b : Boss)
+    + aoDerrotarBoss(b : Boss)
+  }
+}
+
+GameObject <|-- Character
+Character <|-- Player
+Character <|-- AllyNpc
+Character <|-- Inimigo
+AllyNpc <|-- VendorNpc
+AllyNpc <|-- HealerNpc
+Updatable <|.. AllyNpc
+Interactable <|.. AllyNpc
+Updatable <|.. Inimigo
+Danificavel <|.. Inimigo
+Inimigo <|-- Zombie
+Inimigo <|-- Aranha
+Inimigo <|-- Boss
+Boss <|-- Brutamontes
+Boss <|-- RainhaAranha
+Boss <|-- SenhorDaFloresta
+Updatable <|.. GestorFases
+Updatable <|.. GestorWaves
+Updatable <|.. GestorFimDeJogo
+Updatable <|.. AtaqueCorpoACorpo
+OuvinteFases <|.. GestorWaves
+OuvinteWaves <|.. GestorFimDeJogo
+Inimigo --> "1 alvo" Character
+Inimigo --> "1" Terreno
+Inimigo --> EstadoInimigo
+Inimigo ..> Aparencia
+Boss ..> FabricaInimigos : invoca lacaios
+HealerNpc --> Player
+GestorFases --> Fase
+GestorFases --> "0..*" OuvinteFases
+GestorWaves --> "0..1" Wave
+GestorWaves --> PlanoWaves
+GestorWaves --> "0..*" Inimigo
+GestorWaves --> "0..*" OuvinteWaves
+Wave *-- Dificuldade
+PlanoWaves ..> FabricaInimigos
+GestorFimDeJogo --> "0..*" OuvinteFimDeJogo
+GestorFimDeJogo ..> ResultadoJogo
+AtaqueCorpoACorpo --> Player
+AtaqueCorpoACorpo ..> Danificavel
+@enduml

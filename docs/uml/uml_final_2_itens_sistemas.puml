@@ -1,0 +1,211 @@
+@startuml uml_final_2_itens_sistemas
+!pragma layout smetana
+skinparam classAttributeIconSize 0
+set separator none
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam linetype ortho
+skinparam ranksep 60
+skinparam nodesep 40
+skinparam class {
+  BackgroundColor #FDFDFD
+  BorderColor #555555
+  ArrowColor #444444
+}
+title IscteCraft (2/2): itens, inventário, crafting, loja, loot, ações e persistência
+
+package "gameobject" {
+  abstract class GameObject {
+    # name : String
+    # position : Vec3
+    + getName() : String
+    + getPosition() : Vec3
+    + setPosition(x, y, z)
+  }
+  interface Updatable {
+    + update(tpf : float)
+  }
+  interface Interactable {
+    + onInteract()
+  }
+  interface Terreno {
+    + getAlturaChao(x, z) : float
+    + dentroDosLimites(x, z) : boolean
+    + getFatorVelocidade(x, z) : float
+    + getDanoPorSegundo(x, z) : float
+  }
+}
+
+package "gameobject.item" {
+  abstract class Item
+  interface Stackable {
+    + getQuantity() : int
+    + setQuantity(n : int)
+    + add(n : int)
+  }
+  interface Colocavel {
+    + getTipoBloco() : TipoBloco
+  }
+  enum TipoBloco {
+    MADEIRA
+    PEDRA
+    AREIA
+    BARRICADA
+    + criarItem(n : int) : Item
+  }
+  abstract class MeleeWeapon {
+    - damage : int
+    - durability : int
+    + consumeDurability() : boolean
+  }
+  class WoodenSword
+  class StoneAxe
+  class HunterSpear
+  class ReinforcedSword
+  class WoodItem
+  class StoneItem
+  class SandItem
+  class BarricadeItem
+  class HealthPotion
+  class MonsterFangItem
+  class NightEssenceItem
+}
+
+package "inventory" {
+  class Inventory {
+    - capacity : int
+    + addItem(i : Item)
+    + removeItem(i : Item)
+    + consumeItem(nome, n)
+  }
+  class InventoryException
+  class InventoryFullException
+  class ItemNotFoundException
+}
+
+package "crafting" {
+  class CraftingManager {
+    + craft(id, inv : Inventory) : Item
+  }
+  class Recipe {
+    + canCraft(inv) : boolean
+    + createResult() : Item
+  }
+  class RecipeIngredient
+  class CraftingException
+  class InvalidRecipeException
+  class InsufficientResourcesException
+}
+
+package "shop" {
+  class Shop {
+    + buy(id, p : Player) : Item
+  }
+  class ShopOffer {
+    - priceInPoints : int
+  }
+  class ShopException
+  class InsufficientPointsException
+  class ShopItemNotFoundException
+}
+
+package "loot" {
+  class LootTable {
+    + rollDrop() : Optional<LootResult>
+  }
+  class LootEntry {
+    - weight : int
+  }
+  class LootResult
+  enum Rarity
+}
+
+package "acoes" {
+  abstract class Mensageiro {
+    # avisar(titulo, detalhe, sucesso)
+  }
+  interface OuvinteMensagens {
+    + aoMostrarMensagem(titulo, detalhe, sucesso)
+  }
+  class GestorAcoes {
+    + proximaReceita()
+    + proximoArtigo()
+    + confirmar()
+  }
+  class SistemaRecolha
+  class SistemaConstrucao {
+    + proximoBloco()
+    + colocar(l : LocalDeConstrucao) : boolean
+    + largarMaterial(tipo, x, y, z) : Item
+  }
+}
+
+package "persistence" {
+  class SaveManager {
+    + guardarJogo(p, seed, wave, fase, tempo)
+    + carregarDados() : SaveData
+  }
+  class SaveData
+  class SaveException
+  class SaveCorrompidoException
+  class GestorHighscores {
+    + registar(e : EntradaHighscore) : int
+    + carregar() : TabelaHighscores
+  }
+  class TabelaHighscores {
+    - fila : PriorityQueue<EntradaHighscore>
+    + adicionar(e) : int
+    + getTop() : List<EntradaHighscore>
+  }
+  class EntradaHighscore {
+    + compareTo(o) : int
+  }
+}
+
+GameObject <|-- Item
+Interactable <|.. Item
+Item <|-- MeleeWeapon
+MeleeWeapon <|-- WoodenSword
+MeleeWeapon <|-- StoneAxe
+MeleeWeapon <|-- HunterSpear
+MeleeWeapon <|-- ReinforcedSword
+Item <|-- WoodItem
+Item <|-- StoneItem
+Item <|-- SandItem
+Item <|-- BarricadeItem
+Item <|-- HealthPotion
+Item <|-- MonsterFangItem
+Item <|-- NightEssenceItem
+Stackable <|-- Colocavel
+Colocavel <|.. WoodItem
+Colocavel <|.. StoneItem
+Colocavel <|.. SandItem
+Colocavel <|.. BarricadeItem
+Stackable <|.. MonsterFangItem
+Stackable <|.. NightEssenceItem
+InventoryException <|-- InventoryFullException
+InventoryException <|-- ItemNotFoundException
+CraftingException <|-- InvalidRecipeException
+CraftingException <|-- InsufficientResourcesException
+ShopException <|-- InsufficientPointsException
+ShopException <|-- ShopItemNotFoundException
+SaveException <|-- SaveCorrompidoException
+Updatable <|.. SistemaRecolha
+Mensageiro <|-- GestorAcoes
+Mensageiro <|-- SistemaRecolha
+Mensageiro <|-- SistemaConstrucao
+Inventory o-- "0..*" Item
+Colocavel --> TipoBloco
+CraftingManager *-- "4..*" Recipe
+Recipe *-- "1..*" RecipeIngredient
+Shop *-- "0..*" ShopOffer
+LootTable *-- "0..*" LootEntry
+LootEntry --> Rarity
+LootTable ..> LootResult
+GestorAcoes --> CraftingManager
+Mensageiro --> "0..*" OuvinteMensagens
+SistemaConstrucao ..> TipoBloco
+SaveManager ..> SaveData
+GestorHighscores ..> TabelaHighscores
+TabelaHighscores o-- "0..N" EntradaHighscore
+@enduml
