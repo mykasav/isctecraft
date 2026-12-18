@@ -5,10 +5,11 @@ import jogo.gameobject.character.Character;
 import jogo.gameobject.character.Inimigo;
 
 /**
- * Decide que inimigo o {@link GestorWaves} cria.
+ * Sabe criar um tipo de inimigo. Exemplo: {@code Zombie::new} ou {@code Aranha::new}.
  * <p>
- * O gestor só conhece esta interface, por isso um tipo de inimigo novo (ou uma
- * mistura de tipos por wave) entra sem mexer no gestor. Exemplo: {@code Zombie::new}.
+ * Usada pelo {@link PlanoWaves} para escolher entre os tipos de inimigos normais
+ * e pelos bosses para dizer que lacaios invocam, sem terem de saber como se
+ * constrói cada tipo.
  */
 @FunctionalInterface
 public interface FabricaInimigos {

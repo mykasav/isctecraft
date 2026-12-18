@@ -5,6 +5,8 @@ import com.jme3.app.state.BaseAppState;
 import com.jme3.asset.AssetManager;
 import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
+import com.jme3.math.FastMath;
+import com.jme3.math.Quaternion;
 import com.jme3.math.Vector3f;
 import com.jme3.scene.Geometry;
 import com.jme3.scene.Node;
@@ -15,9 +17,12 @@ import jogo.engine.GameRegistry;
 import jogo.engine.RenderIndex;
 import jogo.framework.math.Vec3;
 import jogo.gameobject.GameObject;
+import jogo.gameobject.character.Aparencia;
+import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Inimigo;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.item.Item;
+import jogo.hud.Desenho;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -26,8 +31,12 @@ import java.util.Set;
 
 public class RenderAppState extends BaseAppState {
 
-    private static final ColorRGBA COR_INIMIGO = new ColorRGBA(0.25f, 0.5f, 0.2f, 1f);
-    private static final ColorRGBA COR_INIMIGO_ATINGIDO = new ColorRGBA(1f, 0.3f, 0.3f, 1f);
+    // cores dos inimigos conforme o que estão a fazer (avisos para o jogador)
+    private static final ColorRGBA COR_INIMIGO_ATINGIDO = Desenho.cor(0xff4040);
+    private static final ColorRGBA COR_A_PREPARAR = Desenho.cor(0xfff2a0);
+    private static final ColorRGBA COR_A_INVOCAR = Desenho.cor(0xc060ff);
+    private static final ColorRGBA COR_INVESTIDA = Desenho.cor(0xff7a30);
+    private static final ColorRGBA COR_OLHOS_FURIA = Desenho.cor(0xff1a1a);
 
     private final Node rootNode;
     private final AssetManager assetManager;
@@ -36,6 +45,7 @@ public class RenderAppState extends BaseAppState {
 
     private Node gameNode;
     private final Map<GameObject, Spatial> instances = new HashMap<>();
+    private float tempo = 0f; // para as cores que piscam
 
     public RenderAppState(Node rootNode, AssetManager assetManager, GameRegistry registry, RenderIndex renderIndex) {
         this.rootNode = rootNode;
@@ -52,6 +62,7 @@ public class RenderAppState extends BaseAppState {
 
     @Override
     public void update(float tpf) {
+        tempo += tpf;
         // Ensure each registered object has a spatial and sync position
         var current = registry.getAll();
         Set<GameObject> alive = new HashSet<>(current);
@@ -70,6 +81,7 @@ public class RenderAppState extends BaseAppState {
                 Vec3 p = obj.getPosition();
                 s.setLocalTranslation(new Vector3f(p.x, p.y, p.z));
                 if (obj instanceof Inimigo inimigo) {
+                    s.setLocalRotation(new Quaternion().fromAngleAxis(inimigo.getDirecao(), Vector3f.UNIT_Y));
                     atualizarCorInimigo(s, inimigo);
                 }
             }
@@ -94,14 +106,8 @@ public class RenderAppState extends BaseAppState {
             Geometry g = new Geometry(obj.getName(), new Cylinder(16, 16, 0.35f, 1.4f, true));
             g.setMaterial(colored(ColorRGBA.Green));
             return g;
-        } else if (obj instanceof Inimigo) {
-            // the enemy position is its feet: the body is raised half its height inside the node
-            Geometry corpo = new Geometry(obj.getName(), new Box(Inimigo.RAIO, Inimigo.ALTURA / 2f, Inimigo.RAIO));
-            corpo.setMaterial(colored(COR_INIMIGO));
-            corpo.setLocalTranslation(0, Inimigo.ALTURA / 2f, 0);
-            Node n = new Node(obj.getName());
-            n.attachChild(corpo);
-            return n;
+        } else if (obj instanceof Inimigo inimigo) {
+            return criarInimigo(inimigo);
         } else if (obj instanceof Item) {
             Geometry g = new Geometry(obj.getName(), new Box(0.3f, 0.3f, 0.3f));
             g.setMaterial(colored(ColorRGBA.Yellow));
@@ -114,11 +120,60 @@ public class RenderAppState extends BaseAppState {
         return null;
     }
 
-    /** Flashes the enemy red right after it takes a hit. */
-    private void atualizarCorInimigo(Spatial s, Inimigo inimigo) {
-        if (s instanceof Node n && n.getChild(0) instanceof Geometry corpo) {
-            corpo.getMaterial().setColor("Diffuse", inimigo.acabouDeSerAtingido() ? COR_INIMIGO_ATINGIDO : COR_INIMIGO);
+    /**
+     * Um inimigo é desenhado a partir da sua {@link Aparencia}: um corpo em caixa e
+     * dois olhos que brilham na frente (para se ver para onde está virado).
+     * A posição do inimigo é a dos pés, por isso o corpo sobe metade da altura dentro do nó.
+     * Filhos do nó: 0 = corpo, 1 e 2 = olhos (com o mesmo material).
+     */
+    private Spatial criarInimigo(Inimigo inimigo) {
+        Aparencia a = inimigo.getAparencia();
+        Node n = new Node(inimigo.getName());
+
+        Geometry corpo = new Geometry(inimigo.getName(), new Box(a.largura() / 2f, a.altura() / 2f, a.comprimento() / 2f));
+        corpo.setMaterial(colored(Desenho.cor(a.corCorpo())));
+        corpo.setLocalTranslation(0, a.altura() / 2f, 0);
+        n.attachChild(corpo);
+
+        Material materialOlhos = new Material(assetManager, "Common/MatDefs/Misc/Unshaded.j3md");
+        materialOlhos.setColor("Color", Desenho.cor(a.corOlhos()));
+        float tamanho = Math.max(0.06f, Math.min(a.largura(), a.altura()) * 0.08f);
+        for (int lado = -1; lado <= 1; lado += 2) {
+            Geometry olho = new Geometry(inimigo.getName() + " (olho)", new Box(tamanho, tamanho, 0.02f));
+            olho.setMaterial(materialOlhos);
+            olho.setLocalTranslation(lado * a.largura() * 0.22f, a.altura() * 0.8f, a.comprimento() / 2f + 0.01f);
+            n.attachChild(olho);
         }
+        return n;
+    }
+
+    /**
+     * Pinta o inimigo conforme o estado, para o jogador perceber o que vem aí:
+     * vermelho logo depois de levar um golpe, a piscar a claro enquanto prepara um
+     * golpe forte, a roxo enquanto invoca e a laranja numa investida.
+     * Um boss enfurecido fica com os olhos vermelhos.
+     */
+    private void atualizarCorInimigo(Spatial s, Inimigo inimigo) {
+        if (!(s instanceof Node n) || !(n.getChild(0) instanceof Geometry corpo)
+                || !(n.getChild(1) instanceof Geometry olho)) {
+            return;
+        }
+        ColorRGBA base = Desenho.cor(inimigo.getAparencia().corCorpo());
+        float pulso = 0.5f + 0.5f * FastMath.sin(tempo * 14f); // 0 a 1, rápido
+        ColorRGBA cor = switch (inimigo.getEstado()) {
+            case PREPARAR -> base.clone().interpolateLocal(COR_A_PREPARAR, 0.3f + 0.6f * pulso);
+            case INVOCAR -> base.clone().interpolateLocal(COR_A_INVOCAR, 0.3f + 0.5f * pulso);
+            case INVESTIDA -> base.clone().interpolateLocal(COR_INVESTIDA, 0.7f);
+            case DESCANSAR -> base.clone().interpolateLocal(ColorRGBA.Black, 0.4f);
+            default -> base;
+        };
+        if (inimigo.acabouDeSerAtingido()) {
+            cor = COR_INIMIGO_ATINGIDO;
+        }
+        corpo.getMaterial().setColor("Diffuse", cor);
+
+        boolean furioso = inimigo instanceof Boss boss && boss.isEnfurecido();
+        olho.getMaterial().setColor("Color", furioso ? COR_OLHOS_FURIA : Desenho.cor(inimigo.getAparencia().corOlhos()));
     }
 
     private Material colored(ColorRGBA color) {
