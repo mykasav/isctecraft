@@ -7,7 +7,7 @@ package jogo.gameobject.item;
  * defesas basicas e ferramentas para sobreviver as noites.
  * </p>
  */
-public class WoodItem extends Item implements Stackable {
+public class WoodItem extends Item implements Colocavel {
 
     /**
      * Quantidade de unidades de madeira nesta pilha de itens.
@@ -81,6 +81,12 @@ public class WoodItem extends Item implements Stackable {
      *
      * @return texto com o nome e a quantidade do item
      */
+    /** Pode ser colocado no mundo como bloco (tecla E). */
+    @Override
+    public TipoBloco getTipoBloco() {
+        return TipoBloco.MADEIRA;
+    }
+
     @Override
     public String toString() {
         return getName() + " (Quantidade: " + quantity + ")";

@@ -1,6 +1,8 @@
 package jogo.voxel;
 
+import jogo.gameobject.item.TipoBloco;
 import jogo.voxel.blocks.AirBlockType;
+import jogo.voxel.blocks.BarricadeBlockType;
 import jogo.voxel.blocks.StoneBlockType;
 import jogo.voxel.blocks.DirtBlockType;
 import jogo.voxel.blocks.GrassBlockType;
@@ -42,7 +44,24 @@ public class VoxelPalette {
         p.register(new SandBlockType());
         p.register(new IceBlockType());
         p.register(new WaterBlockType());
+        p.register(new BarricadeBlockType());
         return p;
+    }
+
+    /**
+     * O bloco que corresponde a um tipo de bloco da camada de jogo (para o colocar no mundo).
+     *
+     * @param tipo o tipo de bloco
+     * @return o id na paleta
+     * @throws IllegalArgumentException se nenhum bloco registado corresponder ao tipo
+     */
+    public byte idDe(TipoBloco tipo) {
+        for (int id = 0; id < types.size(); id++) {
+            if (types.get(id).getTipoBloco() == tipo) {
+                return (byte) id;
+            }
+        }
+        throw new IllegalArgumentException("Nenhum bloco corresponde a " + tipo);
     }
 
     public static final byte AIR_ID = 0;
@@ -54,5 +73,6 @@ public class VoxelPalette {
     public static final byte SAND_ID = 6;
     public static final byte ICE_ID = 7;
     public static final byte WATER_ID = 8;
+    public static final byte BARRICADE_ID = 9;
 
 }

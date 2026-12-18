@@ -8,6 +8,7 @@ import com.jme3.math.Vector3f;
 import com.jme3.post.FilterPostProcessor;
 import com.jme3.system.AppSettings;
 import jogo.acoes.GestorAcoes;
+import jogo.acoes.SistemaConstrucao;
 import jogo.acoes.SistemaRecolha;
 import jogo.appstate.CicloDiaNoiteAppState;
 import jogo.appstate.CombateAppState;
@@ -68,6 +69,7 @@ public class Jogo extends SimpleApplication {
     private PlayerAppState playerAppState;
     private TerrenoVoxel terreno;
     private GestorAcoes gestorAcoes;
+    private SistemaConstrucao construcao;
     private GestorFases gestorFases;
     private SaveManager saveManager;
     private boolean npcCriado = false;
@@ -107,7 +109,8 @@ public class Jogo extends SimpleApplication {
         stateManager.attach(new RenderAppState(rootNode, assetManager, registry, renderIndex));
         GameLogicAppState gameLogic = new GameLogicAppState(registry);
         stateManager.attach(gameLogic);
-        stateManager.attach(new InteractionAppState(rootNode, cam, input, renderIndex, world));
+        InteractionAppState interacao = new InteractionAppState(rootNode, cam, input, renderIndex, world);
+        stateManager.attach(interacao);
 
         // Ciclo dia/noite: o gestor (camada de jogo) decide a fase, o AppState trata das luzes e do céu
         gestorFases = new GestorFases();
@@ -123,6 +126,11 @@ public class Jogo extends SimpleApplication {
         SistemaRecolha recolha = new SistemaRecolha(registry, jogador);
         gameLogic.adicionarSistema(recolha);
         gestorAcoes = new GestorAcoes(jogador, new CraftingManager(), registry);
+
+        // Partir um bloco larga o seu material; E num bloco coloca o bloco escolhido com Q
+        construcao = new SistemaConstrucao(jogador, registry);
+        world.setConstrucao(construcao);
+        interacao.setConstrucao(construcao);
 
         // Demo objects
         // Chest chest = new Chest();
@@ -151,8 +159,10 @@ public class Jogo extends SimpleApplication {
         // HUD: mira, fase do dia/noite, wave, points, vida, arma e inventário
         HudAppState hud = new HudAppState(guiNode, assetManager, gestorFases, gestorWaves, jogador, ataque);
         stateManager.attach(hud);
+        hud.setConstrucao(construcao);
         recolha.adicionarOuvinte(hud);
         gestorAcoes.adicionarOuvinte(hud);
+        construcao.adicionarOuvinte(hud);
     }
 
     @Override
@@ -191,6 +201,7 @@ public class Jogo extends SimpleApplication {
             if (input.consumeNextRecipeRequested()) gestorAcoes.proximaReceita();
             if (input.consumeNextOfferRequested()) gestorAcoes.proximoArtigo();
             if (input.consumeConfirmRequested()) gestorAcoes.confirmar();
+            if (input.consumeNextBlockRequested()) construcao.proximoBloco();
         }
 
         if (input != null && input.consumeSaveRequested()) {

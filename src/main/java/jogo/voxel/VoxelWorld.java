@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 
 public class VoxelWorld {
     private final AssetManager assetManager;
@@ -43,6 +44,24 @@ public class VoxelWorld {
     public static final int CAMADAS_TERRA = 3;
     /** Blocos livres de copas entre o spawn e a árvore mais próxima. */
     public static final int ZONA_LIVRE_SPAWN = 3;
+
+    // Geração v2 (ver docs/GERACAO.md)
+    /** Até esta altura (y) as depressões do terreno enchem-se de água: são os lagos. */
+    public static final int NIVEL_AGUA = GeradorTerreno.ALTURA_BASE - 2;
+    /** As colunas até este número de blocos acima da água, perto de um lago, têm areia no topo: são as praias. */
+    public static final int ALTURA_PRAIA = 1;
+    /** Até que distância (em blocos) de um lago chega a praia. */
+    public static final int LARGURA_PRAIA = 3;
+    /** As colunas a partir desta altura ficam com a pedra à mostra: são os picos. */
+    public static final int ALTURA_PICOS = GeradorTerreno.ALTURA_BASE + GeradorTerreno.AMPLITUDE - 2;
+    /** A partir deste frio (0 a 1) a água à superfície dos lagos gela. */
+    public static final double LIMIAR_GELO = 0.62;
+    /** Raio da clareira seca à volta do spawn, onde fica o acampamento. */
+    public static final int RAIO_ACAMPAMENTO = 6;
+    /** Largura da borda da zona sem lagos (a água escorria para fora do terreno). */
+    public static final int BORDA_SECA = 2;
+    /** Colunas sorteadas de cada vez para a relva crescer ou morrer ({@link #atualizarRelva}). */
+    public static final int AMOSTRAS_RELVA = 64;
     private long seed = 12345L;
 
     // Chunked world data
@@ -78,9 +97,14 @@ public class VoxelWorld {
     public void updateWaterPhysics() {
         List<int[]> waterBlocks = new ArrayList<>();
 
-        for (int x = 0; x < sizeX; x++) {
+        // só se procura água na zona do terreno (mais a distância que a água consegue escorrer):
+        // percorrer o mundo todo (320x32x320) a cada 0,35 s fazia o jogo engasgar
+        int margem = MAX_WATER_SPREAD + 1;
+        int x0 = Math.max(0, inicioZona(sizeX) - margem), x1 = Math.min(sizeX, inicioZona(sizeX) + TAMANHO_TERRENO + margem);
+        int z0 = Math.max(0, inicioZona(sizeZ) - margem), z1 = Math.min(sizeZ, inicioZona(sizeZ) + TAMANHO_TERRENO + margem);
+        for (int x = x0; x < x1; x++) {
             for (int y = 0; y < sizeY; y++) {
-                for (int z = 0; z < sizeZ; z++) {
+                for (int z = z0; z < z1; z++) {
                     if (getBlock(x, y, z) == VoxelPalette.WATER_ID) {
                         waterBlocks.add(new int[]{x, y, z});
                     }
@@ -155,11 +179,14 @@ public class VoxelWorld {
 
     // Block access
     public byte getBlock(int x, int y, int z) {
+        // fora do mundo é ar (com coordenadas negativas a divisão inteira dava o chunk 0 e um índice -1)
+        if (!inBounds(x, y, z)) return VoxelPalette.AIR_ID;
         Chunk c = getChunk(x, y, z);
         if (c == null) return VoxelPalette.AIR_ID;
         return c.get(lx(x), ly(y), lz(z));
     }
     public void setBlock(int x, int y, int z, byte id) {
+        if (!inBounds(x, y, z)) return;
         Chunk c = getChunk(x, y, z);
         if (c != null) {
             c.set(lx(x), ly(y), lz(z), id);
@@ -188,32 +215,105 @@ public class VoxelWorld {
     public Node getNode() { return node; }
 
     /**
-     * Gera o relevo (geração v1): heightmap com seed, em camadas.
-     * Em cada coluna: relva no topo, {@link #CAMADAS_TERRA} blocos de terra por baixo e pedra até ao fundo.
-     * Só se gera uma zona de {@link #TAMANHO_TERRENO} x {@link #TAMANHO_TERRENO} no centro do mundo.
-     * Por fim plantam-se as árvores ({@link GeradorArvores}), também a partir da seed.
+     * Gera o mundo a partir da seed (geração v2). Só se gera uma zona de
+     * {@link #TAMANHO_TERRENO} x {@link #TAMANHO_TERRENO} no centro do mundo.
+     * <ol>
+     *   <li>Relevo: heightmap do {@link GeradorTerreno}, em camadas (bloco do topo,
+     *       {@link #CAMADAS_TERRA} de terra e pedra até ao fundo).</li>
+     *   <li>O bloco do topo depende da altura: areia nas praias e no fundo dos lagos,
+     *       pedra nos picos, relva no resto.</li>
+     *   <li>Lagos: as colunas abaixo de {@link #NIVEL_AGUA} enchem-se de água; nas zonas
+     *       frias a camada de cima gela.</li>
+     *   <li>Árvores ({@link GeradorArvores}) com mais ou menos densidade conforme a zona.</li>
+     * </ol>
+     * À volta do spawn e na borda da zona o chão nunca fica abaixo da água.
      */
     public void generateLayers() {
         GeradorTerreno gerador = new GeradorTerreno(seed, sizeX, sizeZ);
 
-        int inicioX = sizeX / 2 - TAMANHO_TERRENO / 2;
-        int inicioZ = sizeZ / 2 - TAMANHO_TERRENO / 2;
+        int inicioX = inicioZona(sizeX);
+        int inicioZ = inicioZona(sizeZ);
         for (int x = inicioX; x < inicioX + TAMANHO_TERRENO; x++) {
             for (int z = inicioZ; z < inicioZ + TAMANHO_TERRENO; z++) {
-                int topo = Math.min(gerador.alturaEm(x, z), sizeY - 1);
+                int topo = alturaDaColuna(gerador, x, z);
+                byte superficie = blocoDaSuperficie(gerador, x, z, topo);
                 for (int y = 0; y <= topo; y++) {
                     if (y == topo) {
-                        setBlock(x, y, z, VoxelPalette.GRASS_ID);
+                        setBlock(x, y, z, superficie);
                     } else if (y >= topo - CAMADAS_TERRA) {
                         setBlock(x, y, z, VoxelPalette.DIRT_ID);
                     } else {
                         setBlock(x, y, z, VoxelPalette.STONE_ID);
                     }
                 }
+                encherLago(gerador, x, z, topo);
             }
         }
 
         plantarArvores(gerador, inicioX, inicioZ);
+    }
+
+    /** Primeira coordenada da zona de terreno num eixo com {@code tamanhoMundo} blocos. */
+    private static int inicioZona(int tamanhoMundo) {
+        return tamanhoMundo / 2 - TAMANHO_TERRENO / 2;
+    }
+
+    /**
+     * Altura do topo da coluna: a do relevo, mas nunca dentro de água perto do spawn
+     * (acampamento seco) nem na borda da zona (a água não pode ter ar ao lado).
+     */
+    private int alturaDaColuna(GeradorTerreno gerador, int x, int z) {
+        int topo = Math.min(gerador.alturaEm(x, z), sizeY - 1);
+        int dx = x - sizeX / 2;
+        int dz = z - sizeZ / 2;
+        if (dx * dx + dz * dz <= RAIO_ACAMPAMENTO * RAIO_ACAMPAMENTO) {
+            topo = Math.max(topo, NIVEL_AGUA + ALTURA_PRAIA + 1);
+        }
+        int inicioX = inicioZona(sizeX);
+        int inicioZ = inicioZona(sizeZ);
+        boolean naBorda = x < inicioX + BORDA_SECA || x >= inicioX + TAMANHO_TERRENO - BORDA_SECA
+                || z < inicioZ + BORDA_SECA || z >= inicioZ + TAMANHO_TERRENO - BORDA_SECA;
+        if (naBorda) {
+            topo = Math.max(topo, NIVEL_AGUA + 1);
+        }
+        return topo;
+    }
+
+    /** Areia no fundo dos lagos e nas praias, pedra nos picos, relva no resto. */
+    private byte blocoDaSuperficie(GeradorTerreno gerador, int x, int z, int topo) {
+        if (topo < NIVEL_AGUA || (topo <= NIVEL_AGUA + ALTURA_PRAIA && pertoDeUmLago(gerador, x, z))) {
+            return VoxelPalette.SAND_ID;
+        }
+        if (topo >= ALTURA_PICOS) {
+            return VoxelPalette.STONE_ID;
+        }
+        return VoxelPalette.GRASS_ID;
+    }
+
+    /** @return true se alguma coluna a menos de {@link #LARGURA_PRAIA} blocos fica debaixo de água */
+    private boolean pertoDeUmLago(GeradorTerreno gerador, int x, int z) {
+        for (int dx = -LARGURA_PRAIA; dx <= LARGURA_PRAIA; dx++) {
+            for (int dz = -LARGURA_PRAIA; dz <= LARGURA_PRAIA; dz++) {
+                if (alturaDaColuna(gerador, x + dx, z + dz) < NIVEL_AGUA) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Enche de água a coluna, do topo até {@link #NIVEL_AGUA}. Como todas as colunas
+     * abaixo desse nível ficam cheias, a água de um lago só tem água ou chão à volta
+     * e não escorre. Nas zonas frias o bloco de cima é gelo.
+     */
+    private void encherLago(GeradorTerreno gerador, int x, int z, int topo) {
+        for (int y = topo + 1; y <= NIVEL_AGUA; y++) {
+            setBlock(x, y, z, VoxelPalette.WATER_ID);
+        }
+        if (topo < NIVEL_AGUA && gerador.frioEm(x, z) >= LIMIAR_GELO) {
+            setBlock(x, NIVEL_AGUA, z, VoxelPalette.ICE_ID);
+        }
     }
 
     /**
@@ -227,11 +327,14 @@ public class VoxelWorld {
         int spawnZ = sizeZ / 2;
         int distanciaMinima = GeradorArvores.RAIO_COPA + ZONA_LIVRE_SPAWN;
 
-        for (GeradorArvores.Arvore arvore : gerador.arvoresNaZona(inicioX, inicioZ, TAMANHO_TERRENO)) {
+        // v2: a densidade da floresta muda de zona para zona (clareiras e matas cerradas)
+        GeradorArvores.ProbabilidadeArvore probabilidade =
+                (x, z) -> GeradorArvores.probabilidadeParaDensidade(relevo.densidadeFlorestaEm(x, z));
+        for (GeradorArvores.Arvore arvore : gerador.arvoresNaZona(inicioX, inicioZ, TAMANHO_TERRENO, probabilidade)) {
             if (Math.abs(arvore.x() - spawnX) <= distanciaMinima && Math.abs(arvore.z() - spawnZ) <= distanciaMinima) {
                 continue;
             }
-            int chao = relevo.alturaEm(arvore.x(), arvore.z());
+            int chao = alturaDaColuna(relevo, arvore.x(), arvore.z());
             // a copa sobe 2 blocos acima do tronco; tem de caber no mundo
             if (chao + arvore.alturaTronco() + 2 >= sizeY) continue;
             if (getBlock(arvore.x(), chao, arvore.z()) != VoxelPalette.GRASS_ID) continue;
@@ -401,6 +504,79 @@ public class VoxelWorld {
         return Optional.empty();
     }
 
+    /**
+     * Onde se coloca um bloco: a célula vazia (ar ou água) imediatamente antes do primeiro
+     * bloco sólido na direção para onde a câmara olha, ou seja, encostada à face apontada.
+     *
+     * @param cam         câmara do jogador
+     * @param maxDistance alcance, em blocos
+     * @return a célula onde o bloco ficaria, ou vazio se não se aponta para nenhum bloco ao alcance
+     */
+    public Optional<Vector3i> pickPlaceCell(Camera cam, float maxDistance) {
+        Vector3f origin = cam.getLocation();
+        Vector3f dir = cam.getDirection().normalize();
+        int x = (int) Math.floor(origin.x);
+        int y = (int) Math.floor(origin.y);
+        int z = (int) Math.floor(origin.z);
+        int stepX = dir.x > 0 ? 1 : -1;
+        int stepY = dir.y > 0 ? 1 : -1;
+        int stepZ = dir.z > 0 ? 1 : -1;
+        float tMaxX = (dir.x != 0) ? (x + (stepX > 0 ? 1 : 0) - origin.x) / dir.x : Float.POSITIVE_INFINITY;
+        float tMaxY = (dir.y != 0) ? (y + (stepY > 0 ? 1 : 0) - origin.y) / dir.y : Float.POSITIVE_INFINITY;
+        float tMaxZ = (dir.z != 0) ? (z + (stepZ > 0 ? 1 : 0) - origin.z) / dir.z : Float.POSITIVE_INFINITY;
+        float tDeltaX = (dir.x != 0) ? stepX / dir.x : Float.POSITIVE_INFINITY;
+        float tDeltaY = (dir.y != 0) ? stepY / dir.y : Float.POSITIVE_INFINITY;
+        float tDeltaZ = (dir.z != 0) ? stepZ / dir.z : Float.POSITIVE_INFINITY;
+        if (isSolid(x, y, z)) {
+            return Optional.empty(); // a câmara está dentro de um bloco
+        }
+        int antesX = x, antesY = y, antesZ = z;
+        float t = 0f;
+        while (t <= maxDistance) {
+            antesX = x;
+            antesY = y;
+            antesZ = z;
+            if (tMaxX < tMaxY && tMaxX < tMaxZ) { x += stepX; t = tMaxX; tMaxX += tDeltaX; }
+            else if (tMaxY < tMaxZ) { y += stepY; t = tMaxY; tMaxY += tDeltaY; }
+            else { z += stepZ; t = tMaxZ; tMaxZ += tDeltaZ; }
+            if (t > maxDistance) break;
+            if (isSolid(x, y, z)) {
+                return inBounds(antesX, antesY, antesZ)
+                        ? Optional.of(new Vector3i(antesX, antesY, antesZ)) : Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Relva e terra mudam com o tempo: a terra à superfície (com ar por cima) ganha relva
+     * e a relva tapada por um bloco morre e passa a terra. Em cada chamada só se olha
+     * para {@link #AMOSTRAS_RELVA} colunas ao acaso da zona do terreno.
+     *
+     * @param random gerador para escolher as colunas
+     */
+    public void atualizarRelva(Random random) {
+        int x0 = inicioZona(sizeX), z0 = inicioZona(sizeZ);
+        for (int i = 0; i < AMOSTRAS_RELVA; i++) {
+            int x = x0 + random.nextInt(TAMANHO_TERRENO);
+            int z = z0 + random.nextInt(TAMANHO_TERRENO);
+            for (int y = sizeY - 2; y >= 0; y--) {
+                byte bloco = getBlock(x, y, z);
+                if (bloco != VoxelPalette.GRASS_ID && bloco != VoxelPalette.DIRT_ID) {
+                    continue;
+                }
+                byte acima = getBlock(x, y + 1, z);
+                if (bloco == VoxelPalette.DIRT_ID && acima == VoxelPalette.AIR_ID) {
+                    setBlock(x, y, z, VoxelPalette.GRASS_ID);
+                } else if (bloco == VoxelPalette.GRASS_ID && palette.get(acima).isSolid()
+                        && acima != VoxelPalette.LEAVES_ID) {
+                    setBlock(x, y, z, VoxelPalette.DIRT_ID);
+                }
+                break; // só conta a relva/terra mais alta da coluna
+            }
+        }
+    }
+
     public boolean isSolid(int x, int y, int z) {
         if (!inBounds(x,y,z)) return false;
         return palette.get(getBlock(x, y, z)).isSolid();
@@ -515,8 +691,10 @@ public class VoxelWorld {
     }
 
     public void updateSandPhysics() {
-        for (int x = 0; x < sizeX; x++) {
-            for (int z = 0; z < sizeZ; z++) {
+        // a areia só existe na zona do terreno (ver updateWaterPhysics)
+        int x0 = inicioZona(sizeX), z0 = inicioZona(sizeZ);
+        for (int x = x0; x < x0 + TAMANHO_TERRENO; x++) {
+            for (int z = z0; z < z0 + TAMANHO_TERRENO; z++) {
                 for (int y = 1; y < sizeY; y++) {
                     if (getBlock(x, y, z) == VoxelPalette.SAND_ID) {
                         if (getBlock(x, y - 1, z) == VoxelPalette.AIR_ID) {

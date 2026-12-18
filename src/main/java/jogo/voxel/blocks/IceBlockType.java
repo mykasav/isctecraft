@@ -6,6 +6,10 @@ import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import jogo.voxel.VoxelBlockType;
 
+/**
+ * Gelo dos lagos gelados das zonas frias. Escorrega: em cima dele o jogador demora
+ * a ganhar e a perder velocidade ({@code PlayerAppState}).
+ */
 public class IceBlockType extends VoxelBlockType {
 
     public IceBlockType() {

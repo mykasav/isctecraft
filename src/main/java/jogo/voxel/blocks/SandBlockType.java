@@ -7,9 +7,17 @@ import com.jme3.math.ColorRGBA;
 import com.jme3.texture.Texture2D;
 
 import jogo.util.ProcTextures;
+import jogo.gameobject.item.TipoBloco;
 import jogo.voxel.VoxelBlockType;
 
+/**
+ * Areia das praias e do fundo dos lagos. Cai se ficar sem nada por baixo
+ * ({@code VoxelWorld.updateSandPhysics}) e abranda quem anda por cima.
+ */
 public class SandBlockType extends VoxelBlockType {
+
+    /** Velocidade de quem anda em cima de areia, em relação à normal. */
+    public static final float FATOR_VELOCIDADE = 0.6f;
 
     private Texture2D sandTexture;
 
@@ -55,5 +63,17 @@ public class SandBlockType extends VoxelBlockType {
     @Override
     public boolean hasRandomizedUV() {
         return true;
+    }
+
+    /** Areia fofa: quem anda por cima vai mais devagar (é por isso que serve de defesa). */
+    @Override
+    public float getFatorVelocidade() {
+        return FATOR_VELOCIDADE;
+    }
+
+    /** Partir areia dá areia, que se pode colocar para abrandar os inimigos. */
+    @Override
+    public TipoBloco getTipoBloco() {
+        return TipoBloco.AREIA;
     }
 }
