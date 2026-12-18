@@ -3,9 +3,9 @@ package jogo.gameobject.wave;
 import jogo.engine.GameRegistry;
 import jogo.gameobject.Terreno;
 import jogo.gameobject.Updatable;
+import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Inimigo;
 import jogo.gameobject.character.Player;
-import jogo.gameobject.character.Zombie;
 import jogo.gameobject.ciclo.OuvinteFases;
 import jogo.gameobject.item.Item;
 import jogo.loot.LootTable;
@@ -19,9 +19,11 @@ import java.util.Random;
  * Sistema de waves: a noite N traz a wave N.
  * <p>
  * Quando a noite começa cria a wave e vai fazendo aparecer os inimigos à volta
- * do jogador, um de cada vez. Os inimigos mortos saem do mundo e dão points ao
- * jogador. A wave acaba quando morrem todos (bónus de points) ou quando amanhece
- * (os que sobram fogem, sem bónus).
+ * do jogador, um de cada vez (numa wave de boss, o boss primeiro). Que inimigos
+ * aparecem decide-o o {@link PlanoWaves}. Os lacaios que os bosses invocam juntam-se
+ * à wave. Os inimigos mortos saem do mundo e dão points ao jogador. A wave acaba
+ * quando morrem todos (bónus de points) ou quando amanhece (os que sobram fogem,
+ * sem bónus).
  * <p>
  * Ouve o {@link jogo.gameobject.ciclo.GestorFases} ({@link OuvinteFases}) e é
  * atualizado a cada frame pelo motor ({@link Updatable}).
@@ -38,58 +40,59 @@ public class GestorWaves implements OuvinteFases, Updatable {
     private final GameRegistry registry;
     private final Player jogador;
     private final Terreno terreno;
-    private final FabricaInimigos fabrica;
+    private final PlanoWaves plano;
     private final Random random;
     private final LootTable lootTable;
     private final List<Inimigo> inimigosVivos = new ArrayList<>();
     private final List<OuvinteWaves> ouvintes = new ArrayList<>();
 
     private Wave waveAtual;            // null entre waves (de dia)
+    private Boss bossAtual;            // null se não há um boss vivo
     private float tempoAteSpawn = 0f;
 
     /**
-     * Cria o gestor com zombies como inimigos.
+     * Cria o gestor com a mistura de inimigos e bosses do {@link PlanoWaves}.
      *
      * @param registry onde os inimigos são registados para serem atualizados e desenhados
      * @param jogador  alvo dos inimigos e quem recebe os points
      * @param terreno  chão onde os inimigos aparecem e andam
      */
     public GestorWaves(GameRegistry registry, Player jogador, Terreno terreno) {
-        this(registry, jogador, terreno, Zombie::new, new Random());
+        this(registry, jogador, terreno, new PlanoWaves(), new Random());
     }
 
     /**
      * @param registry onde os inimigos são registados
      * @param jogador  alvo dos inimigos e quem recebe os points
      * @param terreno  chão onde os inimigos aparecem e andam
-     * @param fabrica  que inimigos criar
-     * @param random   gerador para as posições de spawn
+     * @param plano    que inimigos criar em cada wave
+     * @param random   gerador para as posições de spawn e a escolha dos inimigos
      * @throws IllegalArgumentException se algum argumento for null
      */
     public GestorWaves(GameRegistry registry, Player jogador, Terreno terreno,
-                       FabricaInimigos fabrica, Random random) {
-        this(registry, jogador, terreno, fabrica, random, new LootTable(random));
+                       PlanoWaves plano, Random random) {
+        this(registry, jogador, terreno, plano, random, new LootTable(random));
     }
 
     /**
      * @param registry  onde os inimigos e drops são registados
      * @param jogador   alvo dos inimigos e quem recebe os points
      * @param terreno   chão onde os inimigos aparecem e andam
-     * @param fabrica   que inimigos criar
-     * @param random    gerador para as posições de spawn
+     * @param plano     que inimigos criar em cada wave
+     * @param random    gerador para as posições de spawn e a escolha dos inimigos
      * @param lootTable tabela de loot usada quando um inimigo morre
      * @throws IllegalArgumentException se algum argumento for null
      */
     public GestorWaves(GameRegistry registry, Player jogador, Terreno terreno,
-                       FabricaInimigos fabrica, Random random, LootTable lootTable) {
+                       PlanoWaves plano, Random random, LootTable lootTable) {
         if (registry == null || jogador == null || terreno == null
-                || fabrica == null || random == null || lootTable == null) {
+                || plano == null || random == null || lootTable == null) {
             throw new IllegalArgumentException("Nenhum argumento do GestorWaves pode ser null");
         }
         this.registry = registry;
         this.jogador = jogador;
         this.terreno = terreno;
-        this.fabrica = fabrica;
+        this.plano = plano;
         this.random = random;
         this.lootTable = lootTable;
     }
@@ -114,8 +117,8 @@ public class GestorWaves implements OuvinteFases, Updatable {
     }
 
     /**
-     * Remove os inimigos mortos, cria o próximo quando for a altura e
-     * acaba a wave se já estiver limpa.
+     * Remove os inimigos mortos, cria o próximo quando for a altura, junta os
+     * lacaios invocados pelos bosses e acaba a wave se já estiver limpa.
      *
      * @param tpf segundos desde o último frame
      */
@@ -132,6 +135,7 @@ public class GestorWaves implements OuvinteFases, Updatable {
                 tempoAteSpawn = waveAtual.getIntervaloSpawn();
             }
         }
+        juntarInvocados();
 
         if (waveAtual.estaLimpa()) {
             terminarWave(true);
@@ -148,6 +152,13 @@ public class GestorWaves implements OuvinteFases, Updatable {
                 waveAtual.registarMorto();
                 jogador.addPoints(inimigo.getPontos());
                 largarLoot(inimigo);
+                if (inimigo == bossAtual) {
+                    Boss derrotado = bossAtual;
+                    bossAtual = null;
+                    for (OuvinteWaves o : new ArrayList<>(ouvintes)) {
+                        o.aoDerrotarBoss(derrotado);
+                    }
+                }
             }
         }
     }
@@ -172,12 +183,35 @@ public class GestorWaves implements OuvinteFases, Updatable {
         if (xz == null) {
             return false;
         }
-        Inimigo inimigo = fabrica.criar(waveAtual.getDificuldade(), jogador, terreno);
+        boolean eBoss = waveAtual.proximoEBoss();
+        Inimigo inimigo;
+        if (eBoss) {
+            bossAtual = plano.criarBoss(waveAtual, jogador, terreno);
+            inimigo = bossAtual;
+        } else {
+            inimigo = plano.criarNormal(waveAtual, jogador, terreno, random);
+        }
         inimigo.setPosition(xz[0], terreno.getAlturaChao(xz[0], xz[1]), xz[1]);
         inimigosVivos.add(inimigo);
         registry.add(inimigo);
         waveAtual.registarCriado();
+        if (eBoss) {
+            for (OuvinteWaves o : new ArrayList<>(ouvintes)) {
+                o.aoAparecerBoss(bossAtual);
+            }
+        }
         return true;
+    }
+
+    /** Põe no mundo os lacaios que os inimigos (os bosses) invocaram neste frame. */
+    private void juntarInvocados() {
+        for (Inimigo inimigo : new ArrayList<>(inimigosVivos)) {
+            for (Inimigo lacaio : inimigo.recolherInvocados()) {
+                inimigosVivos.add(lacaio);
+                registry.add(lacaio);
+                waveAtual.registarInvocado();
+            }
+        }
     }
 
     /** Um ponto ao acaso num anel à volta do jogador, dentro do mundo; null se não encontrar. */
@@ -201,6 +235,7 @@ public class GestorWaves implements OuvinteFases, Updatable {
             registry.remove(inimigo); // ao amanhecer os que sobram fogem
         }
         inimigosVivos.clear();
+        bossAtual = null;
 
         Wave acabada = waveAtual;
         waveAtual = null;
@@ -233,5 +268,10 @@ public class GestorWaves implements OuvinteFases, Updatable {
     /** @return a wave a decorrer, ou null entre waves */
     public Wave getWaveAtual() {
         return waveAtual;
+    }
+
+    /** @return o boss vivo da wave atual, ou null se não há */
+    public Boss getBossAtual() {
+        return bossAtual;
     }
 }

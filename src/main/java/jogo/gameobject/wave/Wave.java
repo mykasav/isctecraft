@@ -5,8 +5,15 @@ package jogo.gameobject.wave;
  * <p>
  * Cada wave tem mais inimigos, mais fortes ({@link Dificuldade}) e a aparecer
  * mais depressa do que a anterior. A wave está limpa quando morrem todos.
+ * <p>
+ * De {@value #INTERVALO_BOSSES} em {@value #INTERVALO_BOSSES} waves há um boss:
+ * é o primeiro a aparecer e a wave traz só metade dos inimigos normais.
+ * Os lacaios que um boss invoca juntam-se à wave ({@link #registarInvocado()}).
  */
 public class Wave {
+
+    /** Há um boss nas waves múltiplas deste número (5, 10, 15...). */
+    public static final int INTERVALO_BOSSES = 5;
 
     private static final int INIMIGOS_INICIAIS = 3;
     private static final int INIMIGOS_POR_WAVE = 2;
@@ -16,7 +23,7 @@ public class Wave {
     private static final float INTERVALO_SPAWN_MINIMO = 0.8f;
 
     private final int numero;
-    private final int totalInimigos;
+    private int totalInimigos;
     private final Dificuldade dificuldade;
     private int criados = 0;
     private int mortos = 0;
@@ -28,7 +35,19 @@ public class Wave {
     public Wave(int numero) {
         this.dificuldade = Dificuldade.daWave(numero); // valida o número
         this.numero = numero;
-        this.totalInimigos = INIMIGOS_INICIAIS + INIMIGOS_POR_WAVE * (numero - 1);
+        int normais = INIMIGOS_INICIAIS + INIMIGOS_POR_WAVE * (numero - 1);
+        // numa wave de boss: o boss mais metade dos inimigos normais
+        this.totalInimigos = temBoss() ? normais / 2 + 1 : normais;
+    }
+
+    /** @return true se esta wave tem um boss */
+    public boolean temBoss() {
+        return numero % INTERVALO_BOSSES == 0;
+    }
+
+    /** @return true se o próximo inimigo a criar é o boss (o boss aparece antes de todos) */
+    public boolean proximoEBoss() {
+        return temBoss() && criados == 0;
     }
 
     /** @return true se ainda há inimigos desta wave por criar */
@@ -41,6 +60,12 @@ public class Wave {
         if (!faltaCriar()) {
             throw new IllegalStateException("A wave " + numero + " já criou todos os inimigos");
         }
+        criados++;
+    }
+
+    /** Conta um inimigo que se juntou à wave já criado (um lacaio invocado por um boss). */
+    public void registarInvocado() {
+        totalInimigos++;
         criados++;
     }
 
@@ -82,8 +107,8 @@ public class Wave {
         return Math.max(INTERVALO_SPAWN_MINIMO, INTERVALO_SPAWN_INICIAL - REDUCAO_INTERVALO * (numero - 1));
     }
 
-    /** @return points extra por limpar a wave antes de amanhecer */
+    /** @return points extra por limpar a wave antes de amanhecer (a dobrar numa wave de boss) */
     public int getBonus() {
-        return BONUS_POR_WAVE * numero;
+        return BONUS_POR_WAVE * numero * (temBoss() ? 2 : 1);
     }
 }

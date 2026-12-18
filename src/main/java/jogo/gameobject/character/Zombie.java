@@ -4,8 +4,13 @@ import jogo.gameobject.Terreno;
 import jogo.gameobject.wave.Dificuldade;
 
 /**
- * Primeiro inimigo: lento e simples. Persegue o jogador e, quando chega perto,
- * ataca-o a intervalos regulares.
+ * Primeiro inimigo: lento e teimoso. Máquina de estados:
+ * <pre>
+ *   PARADO --(acordou e vê o alvo)--> PERSEGUIR --(alvo ao alcance)--> ATACAR
+ *     ^                                 |   ^                            |
+ *     +-------(alvo fugiu para longe)---+   +----(alvo saiu do alcance)--+
+ * </pre>
+ * Quando aparece fica um pouco {@link EstadoInimigo#PARADO PARADO} (a "acordar").
  * <p>
  * Os atributos base sobem com a {@link Dificuldade} da wave em que aparece.
  */
@@ -18,6 +23,16 @@ public class Zombie extends Inimigo {
 
     private static final float ALCANCE_ATAQUE = 1.6f;
     private static final float INTERVALO_ATAQUE = 1.2f;
+    /** Segundos parado depois de aparecer. */
+    private static final float TEMPO_ACORDAR = 1f;
+    /** A que distância vê o alvo (maior do que a distância a que as waves os criam). */
+    private static final float DISTANCIA_VISTA = 24f;
+    /** A partir desta distância perde o alvo de vista e para. */
+    private static final float DISTANCIA_PERDER = 36f;
+    /** Só deixa de atacar quando o alvo se afasta um pouco mais do que o alcance (não fica a hesitar). */
+    private static final float MARGEM_ALCANCE = 1.25f;
+
+    private static final Aparencia APARENCIA = new Aparencia(0x4a7a32, 0xd8ff5a, 0.8f, 1.8f, 0.8f);
 
     /**
      * @param dificuldade dificuldade da wave (aumenta vida, dano e velocidade)
@@ -32,16 +47,32 @@ public class Zombie extends Inimigo {
                 PONTOS, alvo, terreno);
     }
 
-    /** Se o alvo está ao alcance ataca-o, senão anda até ele. Com o alvo morto fica parado. */
     @Override
     protected void atualizarIA(float tpf) {
-        if (!getAlvo().estaVivo()) {
-            return;
-        }
-        if (alvoAoAlcance()) {
-            atacarAlvo();
-        } else {
-            andarAte(getAlvo().getPosition(), tpf);
+        switch (getEstado()) {
+            case PARADO -> {
+                if (getTempoNoEstado() >= TEMPO_ACORDAR && alvoAoAlcance(DISTANCIA_VISTA)) {
+                    mudarEstado(EstadoInimigo.PERSEGUIR);
+                }
+            }
+            case PERSEGUIR -> {
+                if (!alvoAoAlcance(DISTANCIA_PERDER)) {
+                    mudarEstado(EstadoInimigo.PARADO);
+                } else if (alvoAoAlcance()) {
+                    mudarEstado(EstadoInimigo.ATACAR);
+                } else {
+                    andarAte(getAlvo().getPosition(), tpf);
+                }
+            }
+            case ATACAR -> {
+                if (!alvoAoAlcance(ALCANCE_ATAQUE * MARGEM_ALCANCE)) {
+                    mudarEstado(EstadoInimigo.PERSEGUIR);
+                } else {
+                    virarPara(getAlvo().getPosition());
+                    atacarAlvo();
+                }
+            }
+            default -> mudarEstado(EstadoInimigo.PERSEGUIR); // estados que o zombie não usa
         }
     }
 
@@ -53,5 +84,10 @@ public class Zombie extends Inimigo {
     @Override
     protected float getIntervaloAtaque() {
         return INTERVALO_ATAQUE;
+    }
+
+    @Override
+    public Aparencia getAparencia() {
+        return APARENCIA;
     }
 }

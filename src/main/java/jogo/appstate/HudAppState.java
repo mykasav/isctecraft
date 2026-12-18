@@ -14,6 +14,7 @@ import com.jme3.texture.Texture2D;
 import com.jme3.texture.image.ColorSpace;
 import com.jme3.texture.image.ImageRaster;
 import jogo.acoes.OuvinteMensagens;
+import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.ciclo.Fase;
 import jogo.gameobject.ciclo.GestorFases;
@@ -34,7 +35,10 @@ import jogo.hud.TextoHud;
 import jogo.inventory.Inventory;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -42,7 +46,7 @@ import java.util.WeakHashMap;
  * HUD do jogo: tudo o que está desenhado por cima do mundo.
  * <ul>
  *   <li>em cima à esquerda, a fase (dia/noite) e quanto falta para mudar;</li>
- *   <li>em cima ao centro, a wave e quantos inimigos faltam;</li>
+ *   <li>em cima ao centro, a wave e quantos inimigos faltam e, por baixo, a vida do boss;</li>
  *   <li>em cima à direita, os points;</li>
  *   <li>em baixo, a vida, a arma com que o jogador bate e o inventário;</li>
  *   <li>no meio, a mira e os avisos ("A noite 3 chegou!", "Apanhaste Madeira x5").</li>
@@ -65,6 +69,9 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private static final float SAIDA_AVISO = 0.7f;
     private static final float DURACAO_POPUP = 1.4f;
     private static final float VIDA_BAIXA = 0.3f;
+    private static final float LARGURA_BOSS = 420f;
+    /** Avisos à espera de vez; se houver mais do que estes, os mais antigos perdem-se. */
+    private static final int MAXIMO_AVISOS_EM_FILA = 3;
 
     private static final ColorRGBA BRANCO = Desenho.cor(0xffffff);
     private static final ColorRGBA CINZENTO = Desenho.cor(0xb8bfcf);
@@ -75,6 +82,7 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private static final ColorRGBA AMARELO_DIA = Desenho.cor(0xffd23f);
     private static final ColorRGBA COR_VIDA = Desenho.cor(0xe0303c);
     private static final ColorRGBA COR_VIDA_BAIXA = Desenho.cor(0xff6060);
+    private static final ColorRGBA ROXO_BOSS = Desenho.cor(0xc060ff);
 
     private final Node guiNode;
     private final AssetManager assetManager;
@@ -116,6 +124,13 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private BarraHud barraWave;
     private Wave waveMostrada;
 
+    // boss (por baixo da wave)
+    private PainelHud painelBoss;
+    private TextoHud nomeBoss;
+    private TextoHud subBoss;
+    private BarraHud barraBoss;
+    private Boss bossMostrado;
+
     // points (em cima à direita)
     private PainelHud painelPoints;
     private Geometry iconeMoeda;
@@ -141,6 +156,10 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private TextoHud subAviso;
     private float tempoAviso = 0f;
     private float duracaoAviso = DURACAO_AVISO;
+    private final Deque<Aviso> avisosEmFila = new ArrayDeque<>();
+
+    /** Um aviso no meio do ecrã: título grande, subtítulo, a cor do título e quanto tempo fica. */
+    private record Aviso(String titulo, String sub, ColorRGBA cor, float duracao) { }
 
     /**
      * @param guiNode       nó do motor onde se desenha a interface
@@ -173,6 +192,7 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         criarMira();
         criarPainelFase(fonte);
         criarPainelWave(fonte);
+        criarPainelBoss(fonte);
         criarPainelPoints(fonte);
         criarVidaEInventario(fonte);
 
@@ -235,6 +255,17 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         raiz.attachChild(painelWave);
     }
 
+    private void criarPainelBoss(BitmapFont fonte) {
+        painelBoss = new PainelHud(assetManager, ROXO_BOSS);
+        nomeBoss = new TextoHud(fonte, 1.1f);
+        subBoss = new TextoHud(fonte, 0.85f);
+        barraBoss = new BarraHud(assetManager, Desenho.cor(0x9a2ad0), Desenho.cor(0xf0904a));
+        painelBoss.attachChild(nomeBoss);
+        painelBoss.attachChild(subBoss);
+        painelBoss.attachChild(barraBoss);
+        raiz.attachChild(painelBoss);
+    }
+
     private void criarPainelPoints(BitmapFont fonte) {
         painelPoints = new PainelHud(assetManager, DOURADO);
         iconeMoeda = Desenho.imagem(assetManager, "iconeMoeda", icones.moeda());
@@ -275,6 +306,7 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         atualizarMira();
         atualizarFase(tpf);
         atualizarWave(tpf);
+        atualizarBoss(tpf);
         atualizarPoints(tpf);
         atualizarVida(tpf);
         atualizarInventario();
@@ -428,6 +460,40 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         barraWave.setLocalTranslation(58f, 10f, 1f);
     }
 
+    // ---------------------------------------------------------------- boss
+
+    /** Nome, fase e vida do boss vivo, logo por baixo do painel da wave. */
+    private void atualizarBoss(float tpf) {
+        Boss boss = gestorWaves.getBossAtual();
+        if (boss == null) {
+            painelBoss.setCullHint(Node.CullHint.Always);
+            bossMostrado = null;
+            return;
+        }
+        painelBoss.setCullHint(Node.CullHint.Inherit);
+        if (boss != bossMostrado) {
+            barraBoss.setValorImediato(1f); // boss novo: barra cheia sem animar
+            bossMostrado = boss;
+        }
+        boolean furioso = boss.isEnfurecido();
+        nomeBoss.setTexto(boss.getName().toUpperCase(Locale.ROOT));
+        nomeBoss.setCor(furioso && FastMath.sin(tempo * 8f) > 0f ? VERMELHO : BRANCO);
+        subBoss.setTexto((furioso ? "ENFURECIDO  -  " : "") + "fase " + boss.getFase() + " / "
+                + boss.getNumeroFases() + "  -  " + boss.getHealth() + " / " + boss.getMaxHealth());
+        subBoss.setCor(furioso ? VERMELHO : CINZENTO);
+        barraBoss.setValor((float) boss.getHealth() / boss.getMaxHealth());
+        barraBoss.atualizar(tpf);
+
+        float w = Math.max(LARGURA_BOSS, 28f + Math.max(nomeBoss.getLargura(), subBoss.getLargura()));
+        float h = alturaPainel(nomeBoss, subBoss);
+        float yWave = painelWave.getLocalTranslation().y;
+        painelBoss.setTamanho(w, h);
+        painelBoss.setLocalTranslation((largura - w) / 2f, yWave - 8f - h, 0f);
+        colocarTitulos(nomeBoss, subBoss, 14f, h);
+        barraBoss.setTamanho(w - 28f, 6f);
+        barraBoss.setLocalTranslation(14f, 9f, 1f);
+    }
+
     // ---------------------------------------------------------------- points
 
     private void atualizarPoints(float tpf) {
@@ -543,20 +609,29 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
 
     // ---------------------------------------------------------------- avisos
 
+    /** Põe um aviso na fila: aparece quando os anteriores acabarem. */
     private void mostrarAviso(String titulo, String sub, ColorRGBA cor) {
         mostrarAviso(titulo, sub, cor, DURACAO_AVISO);
     }
 
+    /** Põe um aviso na fila, com a duração dada: aparece quando os anteriores acabarem. */
     private void mostrarAviso(String titulo, String sub, ColorRGBA cor, float duracao) {
-        tituloAviso.setTexto(titulo);
-        tituloAviso.setCor(cor);
-        subAviso.setTexto(sub);
-        subAviso.setCor(BRANCO);
-        tempoAviso = duracao;
-        duracaoAviso = duracao;
+        if (avisosEmFila.size() >= MAXIMO_AVISOS_EM_FILA) {
+            avisosEmFila.removeFirst();
+        }
+        avisosEmFila.addLast(new Aviso(titulo, sub, cor, duracao));
     }
 
     private void atualizarAviso(float tpf) {
+        if (tempoAviso <= 0f && !avisosEmFila.isEmpty()) {
+            Aviso proximo = avisosEmFila.removeFirst();
+            tituloAviso.setTexto(proximo.titulo());
+            tituloAviso.setCor(proximo.cor());
+            subAviso.setTexto(proximo.sub());
+            subAviso.setCor(BRANCO);
+            tempoAviso = proximo.duracao();
+            duracaoAviso = proximo.duracao();
+        }
         if (tempoAviso <= 0f) {
             aviso.setCullHint(Node.CullHint.Always);
             return;
@@ -580,9 +655,14 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     @Override
     public void aoComecarNoite(int noite) {
         Wave wave = gestorWaves.getWaveAtual(); // o gestor de waves é avisado antes do HUD
-        String sub = wave != null
-                ? "Wave " + wave.getNumero() + ": " + wave.getTotalInimigos() + " inimigos a caminho"
-                : "Uma noite calma...";
+        String sub;
+        if (wave == null) {
+            sub = "Uma noite calma...";
+        } else if (wave.temBoss()) {
+            sub = "Wave " + wave.getNumero() + ": " + wave.getTotalInimigos() + " inimigos, com um BOSS!";
+        } else {
+            sub = "Wave " + wave.getNumero() + ": " + wave.getTotalInimigos() + " inimigos a caminho";
+        }
         mostrarAviso("A noite " + noite + " chegou!", sub, Desenho.cor(0xff5a4d));
     }
 
@@ -608,6 +688,21 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         // se não foi limpa é porque amanheceu, e o aviso do dia já aparece
         if (limpa) {
             mostrarAviso("Wave " + wave.getNumero() + " limpa!", "+" + bonus + " points de bonus", VERDE);
+        }
+    }
+
+    @Override
+    public void aoAparecerBoss(Boss boss) {
+        mostrarAviso("BOSS: " + boss.getName(), boss.getDica(), ROXO_BOSS);
+    }
+
+    @Override
+    public void aoDerrotarBoss(Boss boss) {
+        Wave wave = gestorWaves.getWaveAtual();
+        if (wave != null && wave.getNumero() >= GestorWaves.TOTAL_WAVES) {
+            mostrarAviso("VITORIA!", "Derrotaste o " + boss.getName() + " e salvaste a floresta!", DOURADO);
+        } else {
+            mostrarAviso(boss.getName() + " derrotado!", "+" + boss.getPontos() + " points", DOURADO);
         }
     }
 
