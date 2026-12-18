@@ -1,6 +1,8 @@
 package jogo.crafting;
 
 import jogo.gameobject.item.BarricadeItem;
+import jogo.gameobject.item.HealthPotion;
+import jogo.gameobject.item.HunterSpear;
 import jogo.gameobject.item.Item;
 import jogo.gameobject.item.StoneAxe;
 import jogo.gameobject.item.WoodenSword;
@@ -64,6 +66,29 @@ public class CraftingManager {
                         new RecipeIngredient("Pedra", 2)
                 ),
                 () -> new BarricadeItem(1)
+        ));
+
+        registerRecipe(new Recipe(
+                "pocao_vida",
+                "Pocao de Vida",
+                "Consumivel alquimico que restaura 35 de vida",
+                List.of(
+                        new RecipeIngredient("Essencia Noturna", 1),
+                        new RecipeIngredient("Madeira", 1)
+                ),
+                () -> new HealthPotion(35)
+        ));
+
+        registerRecipe(new Recipe(
+                "lanca_cacador",
+                "Lanca de Cacador",
+                "Arma corpo a corpo avancada feita com drop raro (28 dano)",
+                List.of(
+                        new RecipeIngredient("Madeira", 2),
+                        new RecipeIngredient("Pedra", 2),
+                        new RecipeIngredient("Presa de Monstro", 1)
+                ),
+                HunterSpear::new
         ));
     }
 

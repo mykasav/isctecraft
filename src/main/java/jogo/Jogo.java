@@ -18,6 +18,7 @@ import jogo.appstate.RenderAppState;
 import jogo.appstate.WorldAppState;
 import jogo.engine.GameRegistry;
 import jogo.engine.RenderIndex;
+import jogo.gameobject.character.HealerNpc;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.character.VendorNpc;
 import jogo.gameobject.ciclo.Fase;
@@ -62,6 +63,7 @@ public class Jogo extends SimpleApplication {
     private GameRegistry registry;
     private InputAppState input;
     private PlayerAppState playerAppState;
+    private TerrenoVoxel terreno;
     private GestorFases gestorFases;
     private SaveManager saveManager;
     private boolean npcCriado = false;
@@ -108,7 +110,8 @@ public class Jogo extends SimpleApplication {
         stateManager.attach(new CicloDiaNoiteAppState(gestorFases, world, input));
 
         // Waves: cada noite traz uma wave; os inimigos andam no terreno de voxels
-        GestorWaves gestorWaves = new GestorWaves(registry, jogador, new TerrenoVoxel(world::getVoxelWorld));
+        terreno = new TerrenoVoxel(world::getVoxelWorld);
+        GestorWaves gestorWaves = new GestorWaves(registry, jogador, terreno);
         gestorFases.adicionarOuvinte(gestorWaves);
         gameLogic.adicionarSistema(gestorWaves);
 
@@ -150,6 +153,11 @@ public class Jogo extends SimpleApplication {
             VendorNpc vendedor = new VendorNpc();
             vendedor.setPosition(spawn.x - 3, spawn.y - 2, spawn.z);
             registry.add(vendedor);
+
+            // 2.o aliado: Curandeiro (Miguel - Semana 4)
+            HealerNpc curandeiro = new HealerNpc(playerAppState.getPlayer(), terreno);
+            curandeiro.setPosition(spawn.x + 3, spawn.y - 2, spawn.z);
+            registry.add(curandeiro);
 
             // Itens de teste (Miguel - Semana 1)
             HealthPotion potion = new HealthPotion(50);
