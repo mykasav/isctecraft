@@ -31,3 +31,31 @@ Para reconstruir o estado de uma sessão de jogo de forma determinística e comp
     pontosTotal=350
     pontosSaldo=120
     inventario=WoodItem:5;StoneItem:3;HealthPotion:50;WoodenSword:28
+
+## Highscores (`highscores.txt`)
+
+Os melhores resultados ficam num ficheiro à parte, `saves/highscores.txt`, que não se apaga quando se começa um jogo novo. Cada linha é um resultado:
+
+    nome;wave;pontuacao;venceu;data
+
+| Campo | Exemplo | Significado |
+|---|---|---|
+| `nome` | `Jogador` | quem jogou (não pode ter `;`) |
+| `wave` | `12` | a wave a que chegou |
+| `pontuacao` | `1500` | pontuação total (os points ganhos, não o saldo) |
+| `venceu` | `false` | `true` se derrotou o boss final |
+| `data` | `2026-12-18` | dia do jogo (AAAA-MM-DD) |
+
+**Ordem do ranking:** primeiro quem venceu, depois a wave mais alta, depois a pontuação mais alta. Em empate fica à frente o resultado mais antigo.
+
+**Top-N com fila:** a `TabelaHighscores` guarda os 10 melhores numa `PriorityQueue` ordenada ao contrário (a cabeça é o pior). Quando entra um resultado e a tabela passa de 10, `poll()` tira o pior.
+
+**Erros:**
+- Se o ficheiro não existe, a tabela começa vazia (primeiro jogo).
+- Uma linha mal formada lança `SaveCorrompidoException`, com o número da linha.
+
+Exemplo:
+
+    # IscteCraft Highscores (nome;wave;pontuacao;venceu;data)
+    Jogador;25;9000;true;2026-12-19
+    Jogador;7;640;false;2026-12-18
