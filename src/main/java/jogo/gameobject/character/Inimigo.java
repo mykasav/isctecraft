@@ -19,7 +19,8 @@ import java.util.List;
  * muda, é decidido por cada tipo de inimigo em {@link #atualizarIA(float)}
  * (polimorfismo). O {@link #update(float)} é igual para todos e não pode ser
  * alterado (template method): conta os tempos e trata das regras comuns
- * (com o alvo morto fica {@link EstadoInimigo#PARADO PARADO}; um golpe acorda-o).
+ * (com o alvo morto fica {@link EstadoInimigo#PARADO PARADO}; um golpe acorda-o;
+ * os blocos de defesa do {@link Terreno} ferem-no e abrandam-no).
  * <p>
  * A posição de um inimigo é a dos pés: o y é a altura do chão onde está.
  */
@@ -45,6 +46,7 @@ public abstract class Inimigo extends Character implements Updatable, Danificave
     private float direcao = 0f;                      // para onde está virado (ângulo em radianos)
     private float recargaAtaque = 0f;                // segundos até poder atacar outra vez
     private float tempoDesdeDano = DURACAO_ATINGIDO; // começa como "não atingido"
+    private float danoDoChao = 0f;                   // dano das barricadas ainda por aplicar (fração)
 
     /**
      * @param nome       nome do inimigo
@@ -87,6 +89,10 @@ public abstract class Inimigo extends Character implements Updatable, Danificave
         recargaAtaque = Math.max(0f, recargaAtaque - tpf);
         tempoDesdeDano += tpf;
         tempoNoEstado += tpf;
+        sofrerDanoDoChao(tpf);
+        if (!estaVivo()) {
+            return;
+        }
         if (!alvo.estaVivo()) {
             mudarEstado(EstadoInimigo.PARADO);
             return;
@@ -148,6 +154,19 @@ public abstract class Inimigo extends Character implements Updatable, Danificave
         tempoDesdeDano = 0f;
         if (estaVivo() && estado == EstadoInimigo.PARADO && alvo.estaVivo()) {
             mudarEstado(EstadoInimigo.PERSEGUIR);
+        }
+    }
+
+    /**
+     * Os blocos de defesa (ex.: barricada de espinhos) ferem um pouco a cada segundo.
+     * O dano vem em frações por frame e só se aplica quando junta pelo menos 1 de vida.
+     */
+    private void sofrerDanoDoChao(float tpf) {
+        danoDoChao += terreno.getDanoPorSegundo(position.x, position.z) * tpf;
+        if (danoDoChao >= 1f) {
+            int dano = (int) danoDoChao;
+            danoDoChao -= dano;
+            receberDano(dano);
         }
     }
 
@@ -230,7 +249,8 @@ public abstract class Inimigo extends Character implements Updatable, Danificave
             return false;
         }
         direcao = (float) Math.atan2(dx, dz);
-        float passo = Math.min(velocidade * fatorVelocidade * tpf, distancia);
+        float fatorChao = terreno.getFatorVelocidade(position.x, position.z); // ex.: a areia abranda
+        float passo = Math.min(velocidade * fatorVelocidade * fatorChao * tpf, distancia);
         float mx = dx / distancia * passo;
         float mz = dz / distancia * passo;
 

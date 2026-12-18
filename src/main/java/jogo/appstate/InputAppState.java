@@ -28,6 +28,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private volatile boolean nextRecipeRequested;
     private volatile boolean nextOfferRequested;
     private volatile boolean confirmRequested;
+    private volatile boolean nextBlockRequested;
     private float mouseDX, mouseDY;
     private boolean mouseCaptured = true;
 
@@ -57,8 +58,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("NextRecipe", new KeyTrigger(KeyInput.KEY_C));
         im.addMapping("NextOffer", new KeyTrigger(KeyInput.KEY_B));
         im.addMapping("Confirm", new KeyTrigger(KeyInput.KEY_F));
+        im.addMapping("NextBlock", new KeyTrigger(KeyInput.KEY_Q));
 
-        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame", "NextRecipe", "NextOffer", "Confirm");
+        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame", "NextRecipe", "NextOffer", "Confirm", "NextBlock");
         im.addListener(this, "MouseX+", "MouseX-", "MouseY+", "MouseY-");
     }
 
@@ -137,6 +139,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
             }
             case "NextRecipe" -> {
                 if (isPressed) nextRecipeRequested = true;
+            }
+            case "NextBlock" -> {
+                if (isPressed) nextBlockRequested = true;
             }
             case "NextOffer" -> {
                 if (isPressed) nextOfferRequested = true;
@@ -244,6 +249,13 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public boolean consumeConfirmRequested() {
         boolean r = confirmRequested;
         confirmRequested = false;
+        return r;
+    }
+
+    /** @return true (uma vez) se a tecla Q foi carregada: escolher o bloco seguinte a colocar */
+    public boolean consumeNextBlockRequested() {
+        boolean r = nextBlockRequested;
+        nextBlockRequested = false;
         return r;
     }
 

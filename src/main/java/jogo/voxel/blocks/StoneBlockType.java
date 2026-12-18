@@ -5,6 +5,7 @@ import com.jme3.material.Material;
 import com.jme3.math.ColorRGBA;
 import com.jme3.texture.Texture2D;
 import jogo.util.ProcTextures;
+import jogo.gameobject.item.TipoBloco;
 import jogo.voxel.VoxelBlockType;
 
 public class StoneBlockType extends VoxelBlockType {
@@ -23,5 +24,11 @@ public class StoneBlockType extends VoxelBlockType {
         m.setColor("Specular", ColorRGBA.White.mult(0.02f)); // reduced specular
         m.setFloat("Shininess", 32f); // tighter, less intense highlight
         return m;
+    }
+
+    /** Partir pedra dá pedra (material de crafting), que se pode voltar a colocar. */
+    @Override
+    public TipoBloco getTipoBloco() {
+        return TipoBloco.PEDRA;
     }
 }

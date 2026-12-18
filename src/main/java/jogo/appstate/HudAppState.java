@@ -14,12 +14,14 @@ import com.jme3.texture.Texture2D;
 import com.jme3.texture.image.ColorSpace;
 import com.jme3.texture.image.ImageRaster;
 import jogo.acoes.OuvinteMensagens;
+import jogo.acoes.SistemaConstrucao;
 import jogo.gameobject.character.Boss;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.ciclo.Fase;
 import jogo.gameobject.ciclo.GestorFases;
 import jogo.gameobject.ciclo.OuvinteFases;
 import jogo.gameobject.combate.AtaqueCorpoACorpo;
+import jogo.gameobject.item.Colocavel;
 import jogo.gameobject.item.Item;
 import jogo.gameobject.item.MeleeWeapon;
 import jogo.gameobject.item.Stackable;
@@ -147,6 +149,8 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
     private BarraHud barraVida;
     private TextoHud textoVida;
     private TextoHud textoArma;
+    private TextoHud textoBloco;
+    private SistemaConstrucao construcao; // null: não mostra o bloco a colocar
     private SlotHud[] slots;
     private int vidaAnterior;
 
@@ -286,6 +290,8 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         barraVida = new BarraHud(assetManager, COR_VIDA, Desenho.cor(0xf0904a));
         textoVida = new TextoHud(fonte, 0.9f);
         textoArma = new TextoHud(fonte, 0.85f);
+        textoBloco = new TextoHud(fonte, 0.8f);
+        raiz.attachChild(textoBloco);
         raiz.attachChild(iconeCoracao);
         raiz.attachChild(barraVida);
         raiz.attachChild(textoVida);
@@ -597,6 +603,19 @@ public class HudAppState extends BaseAppState implements OuvinteFases, OuvinteWa
         textoArma.setCor(arma != null ? DOURADO : CINZENTO);
         float yLinha = MARGEM + 4f + SlotHud.TAMANHO + 16f;
         textoArma.colocarDireita(x0 + larguraHotbar(), yLinha + 9f + textoArma.getAltura() / 2f, 1f);
+
+        // por cima da arma: o bloco que o E coloca (escolhido com Q)
+        Colocavel bloco = construcao != null ? construcao.getItemEscolhido() : null;
+        textoBloco.setTexto(bloco == null ? "" : "Bloco: " + bloco.getTipoBloco().getNome()
+                + " x" + bloco.getQuantity() + "  [Q] muda  [E] coloca");
+        textoBloco.setCor(CINZENTO);
+        textoBloco.colocarDireita(x0 + larguraHotbar(),
+                yLinha + 9f + textoArma.getAltura() / 2f + textoBloco.getAltura() + 2f, 1f);
+    }
+
+    /** @param construcao para mostrar o bloco que a tecla E coloca (null para não mostrar) */
+    public void setConstrucao(SistemaConstrucao construcao) {
+        this.construcao = construcao;
     }
 
     private float larguraHotbar() {

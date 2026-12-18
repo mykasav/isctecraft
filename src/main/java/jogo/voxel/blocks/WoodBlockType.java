@@ -12,6 +12,7 @@ import com.jme3.texture.image.ImageRaster;
 
 import jogo.util.ProcTextures;
 import jogo.voxel.MeshBuilder;
+import jogo.gameobject.item.TipoBloco;
 import jogo.voxel.VoxelBlockType;
 import jogo.framework.math.Vec3;
 
@@ -211,5 +212,11 @@ public class WoodBlockType extends VoxelBlockType {
     @Override
     public boolean hasRandomizedUV() {
         return false;
+    }
+
+    /** Partir um tronco dá madeira (material de crafting), que se pode voltar a colocar. */
+    @Override
+    public TipoBloco getTipoBloco() {
+        return TipoBloco.MADEIRA;
     }
 }

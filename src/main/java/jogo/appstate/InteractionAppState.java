@@ -8,6 +8,7 @@ import com.jme3.renderer.Camera;
 import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
 import com.jme3.collision.CollisionResults;
+import jogo.acoes.SistemaConstrucao;
 import jogo.engine.RenderIndex;
 import jogo.gameobject.GameObject;
 import jogo.gameobject.Interactable;
@@ -21,6 +22,7 @@ public class InteractionAppState extends BaseAppState {
     private final RenderIndex renderIndex;
     private final WorldAppState world;
     private float reach = 5.5f;
+    private SistemaConstrucao construcao; // null: o E num bloco não faz nada
 
     public InteractionAppState(Node rootNode, Camera cam, InputAppState input, RenderIndex renderIndex, WorldAppState world) {
         this.rootNode = rootNode;
@@ -28,6 +30,11 @@ public class InteractionAppState extends BaseAppState {
         this.input = input;
         this.renderIndex = renderIndex;
         this.world = world;
+    }
+
+    /** @param construcao quem decide que bloco se coloca com E (e o gasta do inventário) */
+    public void setConstrucao(SistemaConstrucao construcao) {
+        this.construcao = construcao;
     }
 
     @Override
@@ -56,13 +63,11 @@ public class InteractionAppState extends BaseAppState {
             }
         }
 
-        // 2) If no item hit, consider voxel block under crosshair (exercise for students)
+        // 2) No object hit: E on a block places the chosen block against the face we look at
         VoxelWorld vw = world != null ? world.getVoxelWorld() : null;
-        if (vw != null) {
-            vw.pickFirstSolid(cam, reach).ifPresent(cell -> {
-                // Leave as exercise: implement voxel interaction (e.g., toggle, place, open menu)
-                System.out.println("TODO (exercise): interact with voxel at " + cell.x + "," + cell.y + "," + cell.z);
-            });
+        if (vw != null && construcao != null) {
+            vw.pickPlaceCell(cam, reach).ifPresent(cell ->
+                    construcao.colocar(tipo -> world.colocarBlocoEm(cell, tipo)));
         }
     }
 

@@ -3,7 +3,7 @@ package jogo.gameobject.item;
 /**
  * Barricada defensiva obtida por crafting para proteger o acampamento durante as waves.
  */
-public class BarricadeItem extends Item implements Stackable {
+public class BarricadeItem extends Item implements Colocavel {
 
     /** Quantidade de barricadas nesta pilha. */
     private int quantity;
@@ -45,6 +45,12 @@ public class BarricadeItem extends Item implements Stackable {
     @Override
     public void onInteract() {
         System.out.println("[Interacao] Apanhaste " + quantity + " unidade(s) de " + getName() + ".");
+    }
+
+    /** Pode ser colocado no mundo como bloco (tecla E). */
+    @Override
+    public TipoBloco getTipoBloco() {
+        return TipoBloco.BARRICADA;
     }
 
     @Override
