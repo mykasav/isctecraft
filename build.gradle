@@ -57,6 +57,14 @@ dependencies {
     implementation 'com.simsilica:lemur:1.16.0'
     implementation 'com.simsilica:lemur-proto:1.13.0'
     implementation 'com.github.stephengold:Minie:9.0.3'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 tasks.named('distZip', Zip) {
@@ -149,11 +157,11 @@ tasks.register('zipLinuxDistribution', Tar) {
     archiveFileName = "Test-linux.tar.gz"
     destinationDirectory = buildDirectory.dir('distributions')
     from (buildDirectory.dir('distributions/Test-linux')){
-      include('**.sh')
-      include('**/java')
-      filePermissions {
-        unix("755")
-      }
+        include('**.sh')
+        include('**/java')
+        filePermissions {
+            unix("755")
+        }
     }
     from (buildDirectory.dir('distributions/Test-linux')){
         exclude('**.sh')
@@ -186,7 +194,7 @@ tasks.register('buildMacDistribution', Copy) {
             unix("755")
         }
     }
-    from zipTree(distZipTask.flatMap { it.archiveFile }) 
+    from zipTree(distZipTask.flatMap { it.archiveFile })
     from buildDirectory.dir('jres/macJre')
     into buildDirectory.dir('distributions/Test-mac')
     includeEmptyDirs = false
@@ -200,11 +208,11 @@ tasks.register('zipMacDistribution', Tar) {
     archiveFileName = "Test-mac.tar.gz"
     destinationDirectory = buildDirectory.dir('distributions')
     from (buildDirectory.dir('distributions/Test-mac')){
-      include('**.command')
-      include('**/java')
-      filePermissions {
-        unix("755")
-      }
+        include('**.command')
+        include('**/java')
+        filePermissions {
+            unix("755")
+        }
     }
     from (buildDirectory.dir('distributions/Test-mac')){
         exclude('**.command')
@@ -242,6 +250,6 @@ tasks.register('cleanSOs', Delete) {
 
 tasks.register('fund') {
     doLast {
-       java.awt.Desktop.desktop.browse "https://start.jmonkeyengine.org/#!funding=JME_DESKTOP,LEMUR,MINIE".toURI()
+        java.awt.Desktop.desktop.browse "https://start.jmonkeyengine.org/#!funding=JME_DESKTOP,LEMUR,MINIE".toURI()
     }
 }
