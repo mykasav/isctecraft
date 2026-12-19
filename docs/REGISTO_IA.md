@@ -29,7 +29,7 @@ Segue o formato pedido em `docs/PROJECT_PT.md` (Política de Uso de IA) e o
 | 21 | 2026-12-18 | Mykhaylo | Claude | Highscore top-N com fila (tarefa do Duarte por fazer, PR #21) | (mesmo pedido) | `EntradaHighscore` (Comparable), `TabelaHighscores` (PriorityQueue invertida), `GestorHighscores` (ficheiro, exceções), `HighscoreDemo`; formato em `docs/FORMATO_SAVE.md` | | | |
 | 22 | 2026-12-18 | Mykhaylo | Claude | Fim de jogo e revisão final (semana 5, PR #22) | (mesmo pedido) | `GestorFimDeJogo`, `ResultadoJogo`, `OuvinteFimDeJogo`; pausa e R para recomeçar; ecrã de fim no HUD; `FimDeJogoDemo`; Javadoc em falta; README com as teclas | | | |
 | 23 | 2026-12-18 | Mykhaylo | Claude | Documentação final: UML, nota arquitetural, balanceamento (PR de docs) | (mesmo pedido) | `docs/uml/uml_final*.puml/.png`, `docs/NOTA_ARQUITETURAL.md`, `docs/BALANCEAMENTO.md` (tabela gerada a partir do código), decisões fechadas no `CONCEITO.md` | | | |
-
+| 24 | 2026-12-19 | Duarte | Gemini | Documentação final da Semana 5 (`UML.md`, `ARQUITETURA.md` e fecho do `REGISTO_IA.md`) | "ajuda-me a perceber como fazer o uml e a estruturar a arquitetura, etc." | `docs/UML.md` (diagrama Mermaid com os packages e classes reais do projeto), `docs/ARQUITETURA.md` e atualização/fecho do `docs/REGISTO_IA.md` | Alterar e usar após revisão | Utilizei a IA para perceber como estruturar o diagrama em Mermaid e redigir a nota arquitetural a partir das pastas reais do repositório, validando manualmente os nomes das classes, o fecho do bloco Mermaid e a tabela do registo de IA. | `docs/semana5-uml-arquitetura` |
 ## Observações
 
 - A IA foi utilizada como ferramenta de apoio à aprendizagem, análise e resolução de problemas de programação.
