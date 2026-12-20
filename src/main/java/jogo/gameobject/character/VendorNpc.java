@@ -59,6 +59,14 @@ public class VendorNpc extends AllyNpc {
         return shop;
     }
 
+    /**
+     * Define a posicao do vendedor e atualiza o ponto de referencia ({@code originX})
+     * usado para a sua ronda junto a banca.
+     *
+     * @param x coordenada X
+     * @param y coordenada Y
+     * @param z coordenada Z
+     */
     @Override
     public void setPosition(float x, float y, float z) {
         super.setPosition(x, y, z);

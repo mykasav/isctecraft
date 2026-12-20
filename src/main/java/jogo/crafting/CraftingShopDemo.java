@@ -15,8 +15,7 @@ import jogo.shop.ShopItemNotFoundException;
 
 /**
  * Classe de demonstracao e teste dos sistemas de Crafting e Shop (Semana 3).
- * <p>
- * Valida:
+ * <p>Valida:</p>
  * <ul>
  *   <li>Crafting de multiplas receitas (>= 2) e consumo correto de recursos;</li>
  *   <li>Tratamento de excecoes ({@link InvalidRecipeException},
@@ -27,10 +26,14 @@ import jogo.shop.ShopItemNotFoundException;
  *       tratamento de {@link InsufficientPointsException} e
  *       {@link ShopItemNotFoundException}.</li>
  * </ul>
- * </p>
  */
 public class CraftingShopDemo {
 
+    /**
+     * Executa os cenarios de demonstracao e teste do crafting, do vendedor aliado e da loja.
+     *
+     * @param args argumentos da linha de comandos (nao utilizados)
+     */
     public static void main(String[] args) {
         System.out.println("=== TESTE DE CRAFTING E SHOP (IscteCraft - Semana 3) ===");
 

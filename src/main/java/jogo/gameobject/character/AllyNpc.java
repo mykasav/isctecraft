@@ -72,6 +72,10 @@ public abstract class AllyNpc extends Character implements Updatable, Interactab
      */
     protected abstract void updateAI(float tpf);
 
+    /**
+     * Executa a interacao padrao com o aliado (tecla E), apresentando o seu nome,
+     * papel e fala atual na consola.
+     */
     @Override
     public void onInteract() {
         System.out.println("[" + getName() + " - " + role + "] " + dialogue);

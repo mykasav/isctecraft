@@ -117,6 +117,12 @@ public class Recipe {
         return item;
     }
 
+    /**
+     * Devolve uma representacao textual legivel da receita, com identificador,
+     * ingredientes necessarios e descricao opcional.
+     *
+     * @return resumo textual da receita
+     */
     @Override
     public String toString() {
         StringBuilder sb = new StringBuilder();
