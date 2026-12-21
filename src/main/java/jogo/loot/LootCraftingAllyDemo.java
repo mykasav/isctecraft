@@ -36,6 +36,13 @@ import java.util.Random;
  */
 public class LootCraftingAllyDemo {
 
+    /**
+     * Executa a demonstracao das receitas expandidas, da tabela de loot por raridade,
+     * do segundo aliado ({@link HealerNpc}) e da integracao com o {@link SaveManager}.
+     *
+     * @param args argumentos da linha de comandos (nao utilizados)
+     * @throws Exception se ocorrer algum erro inesperado durante os testes
+     */
     public static void main(String[] args) throws Exception {
         System.out.println("=== TESTE SEMANA 4: >= 4 RECEITAS, LOOT RARO E 2.o ALIADO ===");
 

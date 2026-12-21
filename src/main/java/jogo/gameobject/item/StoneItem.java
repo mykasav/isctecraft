@@ -77,16 +77,20 @@ public class StoneItem extends Item implements Colocavel {
     }
 
     /**
-     * Devolve uma representacao textual do item de pedra.
+     * Indica o tipo de bloco correspondente quando este item e colocado no mundo (tecla E).
      *
-     * @return texto com o nome e a quantidade do item
+     * @return {@link TipoBloco#PEDRA}
      */
-    /** Pode ser colocado no mundo como bloco (tecla E). */
     @Override
     public TipoBloco getTipoBloco() {
         return TipoBloco.PEDRA;
     }
 
+    /**
+     * Devolve uma representacao textual do item de pedra.
+     *
+     * @return texto com o nome e a quantidade do item
+     */
     @Override
     public String toString() {
         return getName() + " (Quantidade: " + quantity + ")";

@@ -80,6 +80,11 @@ public class ShopOffer {
         return item;
     }
 
+    /**
+     * Devolve uma representacao textual da oferta com identificador, nome, preco e descricao.
+     *
+     * @return resumo textual da oferta da loja
+     */
     @Override
     public String toString() {
         String base = "[" + id + "] " + name + " - " + priceInPoints + " points";

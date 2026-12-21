@@ -4,9 +4,13 @@ package jogo.loot;
  * Niveis de raridade usados na tabela de loot dos inimigos.
  */
 public enum Rarity {
+    /** Drop frequente (materiais basicos de construcao e crafting). */
     COMUM("Comum"),
+    /** Drop moderadamente raro (ingredientes intermedios). */
     INCOMUM("Incomum"),
+    /** Drop raro (ingredientes alquimicos e de receitas avancadas). */
     RARO("Raro"),
+    /** Drop muito raro (itens prontos de elevado valor). */
     EPICO("Epico");
 
     private final String displayName;
@@ -24,6 +28,11 @@ public enum Rarity {
         return displayName;
     }
 
+    /**
+     * Devolve o nome de apresentacao da raridade.
+     *
+     * @return texto legivel da raridade
+     */
     @Override
     public String toString() {
         return displayName;

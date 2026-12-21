@@ -48,6 +48,11 @@ public class RecipeIngredient {
         return quantity;
     }
 
+    /**
+     * Devolve uma representacao textual do ingrediente no formato {@code Nx Nome}.
+     *
+     * @return texto com a quantidade e o nome do ingrediente
+     */
     @Override
     public String toString() {
         return quantity + "x " + itemName;

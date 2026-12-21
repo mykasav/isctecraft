@@ -112,6 +112,12 @@ public class LootEntry {
         return item;
     }
 
+    /**
+     * Devolve uma representacao textual da entrada de loot com raridade, item,
+     * intervalo de quantidades e peso relativo.
+     *
+     * @return resumo textual da entrada de loot
+     */
     @Override
     public String toString() {
         String qty = minQuantity == maxQuantity

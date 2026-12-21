@@ -14,6 +14,11 @@ import jogo.gameobject.item.WoodItem;
  */
 public class InventoryDemo {
 
+    /**
+     * Executa os cenarios de demonstracao e validacao do inventario e das suas excecoes.
+     *
+     * @param args argumentos da linha de comandos (nao utilizados)
+     */
     public static void main(String[] args) {
         System.out.println("=== TESTE DO INVENTARIO (IscteCraft) ===");
 

@@ -18,8 +18,11 @@ public class HealerNpc extends AllyNpc {
      * Estados comportamentais possiveis do curandeiro.
      */
     public enum State {
+        /** Aguardar junto ao acampamento sem necessidade de mover ou curar. */
         IDLE,
+        /** A aproximar-se do jogador para se manter a curta distancia. */
         FOLLOWING,
+        /** A aplicar uma cura ao jogador ferido. */
         HEALING
     }
 

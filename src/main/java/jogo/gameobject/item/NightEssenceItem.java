@@ -26,16 +26,31 @@ public class NightEssenceItem extends Item implements Stackable {
         this(1);
     }
 
+    /**
+     * Devolve a quantidade de essencias noturnas nesta pilha.
+     *
+     * @return numero de unidades (>= 0)
+     */
     @Override
     public int getQuantity() {
         return quantity;
     }
 
+    /**
+     * Define a quantidade de essencias noturnas, impedindo valores negativos.
+     *
+     * @param quantity nova quantidade de essencias
+     */
     @Override
     public void setQuantity(int quantity) {
         this.quantity = Math.max(0, quantity);
     }
 
+    /**
+     * Soma unidades de essencia noturna a esta pilha.
+     *
+     * @param amount quantidade positiva a adicionar
+     */
     @Override
     public void add(int amount) {
         if (amount > 0) {
@@ -43,11 +58,19 @@ public class NightEssenceItem extends Item implements Stackable {
         }
     }
 
+    /**
+     * Acao executada quando o jogador interage com a essencia noturna no mundo (tecla E).
+     */
     @Override
     public void onInteract() {
         System.out.println("[Interacao] Recolheste " + quantity + " unidade(s) de " + getName() + ".");
     }
 
+    /**
+     * Devolve uma representacao textual da pilha de essencias noturnas.
+     *
+     * @return texto com o nome e a quantidade do item
+     */
     @Override
     public String toString() {
         return getName() + " (Quantidade: " + quantity + ")";
