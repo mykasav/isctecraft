@@ -164,6 +164,14 @@ Probabilidade base de cair um drop ao morrer um inimigo: **70 %** (soma dos peso
 - **Poção de crafting vs. loja:** a poção fabricada com um drop raro cura menos (35 HP) do que a comprada (50 HP). Sugestão: aumentar a poção de crafting para **50–60 HP** para recompensar a recolha de `Essência Noturna`.
 - **Durabilidade nas waves finais:** como as waves 24 (~5 486 HP) e 25 (~4 372 HP) excedem os 2 800 de dano de uma `Espada Reforçada`, o jogador precisa de levar **≥ 2 armas** (e usar barricadas/areia).
 
-### A completar com o João (Pilar A — blocos e defesas)
+### Blocos de defesa (Pilar A)
 
-- *(Espaço reservado para o João validar o impacto dos blocos de defesa — barricadas de 10 dano/s, caminhos de areia a 60 %, água a 50 % — e da geração do mundo nas waves 1–25 durante os testes jogados.)*
+Valores de `BarricadeBlockType`, `SandBlockType` e `WaterBlockType`. Os blocos partidos com o rato vão para o inventário (`TipoBloco`) e podem ser colocados outra vez; a barricada também se fabrica (`barricada`).
+
+| Bloco | Efeito | Como se obtém |
+|---|---|---|
+| Barricada de espinhos | 10 de dano por segundo a quem lhe encostar | Receita `barricada` (2× Madeira + 2× Pedra → 1) ou partir uma barricada já colocada |
+| Areia | Velocidade × 0,6 (60 %) ao andar por cima (inimigos e jogador) | Partir blocos de areia do mundo |
+| Água | Velocidade × 0,5 (50 %) dentro de água (inimigos e jogador) | Faz parte do mundo gerado (não se apanha) |
+
+Uma barricada sozinha tira 10 de vida por segundo: mata um zombie da wave 1 (30) em 3 s, mas um da wave 25 (138) precisa de quase 14 s. Por isso, no fim do jogo, as barricadas servem para segurar os inimigos num ponto enquanto o jogador ataca, e a areia à frente delas faz com que fiquem mais tempo a levar dano.
