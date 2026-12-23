@@ -8,10 +8,12 @@ import com.jme3.renderer.Camera;
 import com.jme3.scene.Node;
 import com.jme3.scene.Spatial;
 import com.jme3.collision.CollisionResults;
+import jogo.acoes.GestorAcoes;
 import jogo.acoes.SistemaConstrucao;
 import jogo.engine.RenderIndex;
 import jogo.gameobject.GameObject;
 import jogo.gameobject.Interactable;
+import jogo.gameobject.item.HealthPotion;
 import jogo.voxel.VoxelWorld;
 
 public class InteractionAppState extends BaseAppState {
@@ -23,6 +25,7 @@ public class InteractionAppState extends BaseAppState {
     private final WorldAppState world;
     private float reach = 5.5f;
     private SistemaConstrucao construcao; // null: o E num bloco não faz nada
+    private GestorAcoes gestorAcoes; // null: usa apenas onInteract() nas poções
 
     public InteractionAppState(Node rootNode, Camera cam, InputAppState input, RenderIndex renderIndex, WorldAppState world) {
         this.rootNode = rootNode;
@@ -35,6 +38,11 @@ public class InteractionAppState extends BaseAppState {
     /** @param construcao quem decide que bloco se coloca com E (e o gasta do inventário) */
     public void setConstrucao(SistemaConstrucao construcao) {
         this.construcao = construcao;
+    }
+
+    /** @param gestorAcoes para beber poções do chão com E sem as desperdiçar */
+    public void setGestorAcoes(GestorAcoes gestorAcoes) {
+        this.gestorAcoes = gestorAcoes;
     }
 
     @Override
@@ -56,6 +64,10 @@ public class InteractionAppState extends BaseAppState {
         if (results.size() > 0) {
             Spatial hit = results.getClosestCollision().getGeometry();
             GameObject obj = renderIndex.findOwner(hit);
+            if (obj instanceof HealthPotion pocao && gestorAcoes != null) {
+                gestorAcoes.beberPocaoDoChao(pocao);
+                return;
+            }
             if (obj instanceof Interactable interactable) {
                 interactable.onInteract();
                 System.out.println("Interacted with: " + obj.getName());

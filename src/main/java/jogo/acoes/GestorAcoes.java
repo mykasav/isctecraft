@@ -9,8 +9,11 @@ import jogo.framework.math.Vec3;
 import jogo.gameobject.GameObject;
 import jogo.gameobject.character.Player;
 import jogo.gameobject.character.VendorNpc;
+import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.Item;
+import jogo.inventory.Inventory;
 import jogo.inventory.InventoryFullException;
+import jogo.inventory.ItemNotFoundException;
 import jogo.shop.ShopException;
 import jogo.shop.ShopOffer;
 
@@ -25,7 +28,8 @@ import java.util.StringJoiner;
  * <ul>
  *   <li>{@link #proximaReceita()} (tecla C): escolhe a receita seguinte e mostra o que precisa;</li>
  *   <li>{@link #proximoArtigo()} (tecla B): escolhe o artigo seguinte da loja, só perto de um vendedor;</li>
- *   <li>{@link #confirmar()} (tecla F): fabrica a receita ou compra o artigo escolhido.</li>
+ *   <li>{@link #confirmar()} (tecla F): fabrica a receita ou compra o artigo escolhido;</li>
+ *   <li>{@link #beberPocao()} (tecla H): bebe uma poção de vida do inventário.</li>
  * </ul>
  * <p>
  * A última tecla de escolha usada (C ou B) decide o que o F confirma.
@@ -110,6 +114,79 @@ public class GestorAcoes extends Mensageiro {
             case LOJA -> comprar();
             default -> avisar("Nada escolhido", "C escolhe uma receita, B um artigo da loja", false);
         }
+    }
+
+    /**
+     * Bebe a primeira poção de vida por usar no inventário do jogador.
+     * Não desperdiça a poção se o jogador estiver com a vida cheia ou morto.
+     *
+     * @return true se a poção foi bebida e removida do inventário
+     */
+    public boolean beberPocao() {
+        if (!jogador.estaVivo()) {
+            return false;
+        }
+        HealthPotion pocao = procurarPocaoDisponivel();
+        if (pocao == null) {
+            avisar("Nao tens pocoes", "Compra na loja ou fabrica com Essencia Noturna + Madeira", false);
+            return false;
+        }
+        if (jogador.getHealth() >= jogador.getMaxHealth()) {
+            avisar("Vida ja esta cheia", "Nao precisas de beber a pocao agora", false);
+            return false;
+        }
+        int curado = pocao.consumir(jogador);
+        if (curado <= 0) {
+            return false;
+        }
+        Inventory inventario = jogador.getInventory();
+        try {
+            inventario.removeItem(pocao);
+        } catch (ItemNotFoundException e) {
+            // não pode acontecer: a poção veio do inventário agora mesmo
+            throw new IllegalStateException(e);
+        }
+        avisar("Bebeste " + pocao.getName() + "!",
+                "+" + curado + " HP (" + jogador.getHealth() + "/" + jogador.getMaxHealth() + ")", true);
+        return true;
+    }
+
+    /**
+     * Bebe uma poção de vida que está no chão (tecla E), sem a desperdiçar se o jogador
+     * já tiver a vida cheia.
+     *
+     * @param pocao poção no mundo
+     * @return true se a poção foi bebida e retirada do mundo
+     */
+    public boolean beberPocaoDoChao(HealthPotion pocao) {
+        if (pocao == null || !jogador.estaVivo() || !registry.getAll().contains(pocao)) {
+            return false;
+        }
+        if (pocao.isUsed()) {
+            avisar("Frasco vazio", "Esta pocao ja foi bebida", false);
+            return false;
+        }
+        if (jogador.getHealth() >= jogador.getMaxHealth()) {
+            avisar("Vida ja esta cheia", "Aproxima-te para a guardar no inventario", false);
+            return false;
+        }
+        int curado = pocao.consumir(jogador);
+        if (curado <= 0) {
+            return false;
+        }
+        registry.remove(pocao);
+        avisar("Bebeste " + pocao.getName() + "!",
+                "+" + curado + " HP (" + jogador.getHealth() + "/" + jogador.getMaxHealth() + ")", true);
+        return true;
+    }
+
+    private HealthPotion procurarPocaoDisponivel() {
+        for (Item item : jogador.getInventory().getItems()) {
+            if (item instanceof HealthPotion pocao && !pocao.isUsed()) {
+                return pocao;
+            }
+        }
+        return null;
     }
 
     private void fabricar() {

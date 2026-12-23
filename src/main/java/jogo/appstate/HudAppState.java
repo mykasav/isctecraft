@@ -24,6 +24,7 @@ import jogo.gameobject.ciclo.ResultadoJogo;
 import jogo.gameobject.ciclo.OuvinteFases;
 import jogo.gameobject.combate.AtaqueCorpoACorpo;
 import jogo.gameobject.item.Colocavel;
+import jogo.gameobject.item.HealthPotion;
 import jogo.gameobject.item.Item;
 import jogo.gameobject.item.MeleeWeapon;
 import jogo.gameobject.item.Stackable;
@@ -157,6 +158,7 @@ public class HudAppState extends BaseAppState
     private Geometry iconeCoracao;
     private BarraHud barraVida;
     private TextoHud textoVida;
+    private TextoHud textoPocao;
     private TextoHud textoArma;
     private TextoHud textoBloco;
     private SistemaConstrucao construcao; // null: não mostra o bloco a colocar
@@ -342,9 +344,11 @@ public class HudAppState extends BaseAppState
         iconeCoracao = Desenho.imagem(assetManager, "iconeCoracao", icones.coracao());
         barraVida = new BarraHud(assetManager, COR_VIDA, Desenho.cor(0xf0904a));
         textoVida = new TextoHud(fonte, 0.9f);
+        textoPocao = new TextoHud(fonte, 0.8f);
         textoArma = new TextoHud(fonte, 0.85f);
         textoBloco = new TextoHud(fonte, 0.8f);
         raiz.attachChild(textoBloco);
+        raiz.attachChild(textoPocao);
         raiz.attachChild(iconeCoracao);
         raiz.attachChild(barraVida);
         raiz.attachChild(textoVida);
@@ -665,6 +669,16 @@ public class HudAppState extends BaseAppState
         textoBloco.setCor(CINZENTO);
         textoBloco.colocarDireita(x0 + larguraHotbar(),
                 yLinha + 9f + textoArma.getAltura() / 2f + textoBloco.getAltura() + 2f, 1f);
+
+        int pocoes = 0;
+        for (Item item : itens) {
+            if (item instanceof HealthPotion p && !p.isUsed()) {
+                pocoes++;
+            }
+        }
+        textoPocao.setTexto(pocoes == 0 ? "" : "Pocao x" + pocoes + "  [H] beber");
+        textoPocao.setCor(VERDE);
+        textoPocao.colocar(x0, yLinha + 18f + textoPocao.getAltura() + 2f, 1f);
     }
 
     /** @param construcao para mostrar o bloco que a tecla E coloca (null para não mostrar) */

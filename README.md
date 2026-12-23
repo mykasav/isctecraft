@@ -27,6 +27,7 @@ No IntelliJ: *File → Open* na pasta do projeto, escolher o JDK 17+ e correr a 
 | clique esquerdo | ataca o inimigo na mira, ou parte o bloco (larga o material) |
 | `E` | interage com um objeto/NPC; apontado a um bloco, coloca o bloco escolhido |
 | `Q` | escolhe que bloco colocar (madeira, pedra, areia, barricada) |
+| `H` | bebe uma poção de vida do inventário |
 | `C` · `B` · `F` | escolhe a receita · escolhe o artigo da loja (perto do vendedor) · fabrica/compra |
 | `N` | começa a noite já |
 | `K` · `P` | guarda · carrega o jogo |

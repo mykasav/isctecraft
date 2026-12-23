@@ -147,6 +147,7 @@ public class Jogo extends SimpleApplication {
         SistemaRecolha recolha = new SistemaRecolha(registry, jogador);
         gameLogic.adicionarSistema(recolha);
         gestorAcoes = new GestorAcoes(jogador, new CraftingManager(), registry);
+        interacao.setGestorAcoes(gestorAcoes);
 
         // Partir um bloco larga o seu material; E num bloco coloca o bloco escolhido com Q
         construcao = new SistemaConstrucao(jogador, registry);
@@ -234,6 +235,7 @@ public class Jogo extends SimpleApplication {
             if (input.consumeNextOfferRequested()) gestorAcoes.proximoArtigo();
             if (input.consumeConfirmRequested()) gestorAcoes.confirmar();
             if (input.consumeNextBlockRequested()) construcao.proximoBloco();
+            if (input.consumeDrinkPotionRequested()) gestorAcoes.beberPocao();
         }
 
         if (input != null && input.consumeSaveRequested()) {
