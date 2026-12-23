@@ -1,5 +1,7 @@
 package jogo.gameobject.item;
 
+import jogo.gameobject.character.Player;
+
 /**
  * Representa uma pocao de vida consumivel pelo jogador.
  * <p>
@@ -79,6 +81,28 @@ public class HealthPotion extends Item {
      */
     public void setUsed(boolean used) {
         this.used = used;
+    }
+
+    /**
+     * Bebe a pocao para curar o jogador, se este estiver vivo, ferido e a pocao
+     * ainda nao tiver sido gasta.
+     *
+     * @param jogador jogador que bebe a pocao (nao pode ser null)
+     * @return pontos de vida efetivamente restaurados (0 se nao foi consumida)
+     * @throws IllegalArgumentException se o jogador for null
+     */
+    public int consumir(Player jogador) {
+        if (jogador == null) {
+            throw new IllegalArgumentException("O jogador nao pode ser null.");
+        }
+        if (used || !jogador.estaVivo() || jogador.getHealth() >= jogador.getMaxHealth()) {
+            return 0;
+        }
+        int antes = jogador.getHealth();
+        jogador.setHealth(antes + healAmount);
+        int curado = jogador.getHealth() - antes;
+        used = true;
+        return curado;
     }
 
     /**

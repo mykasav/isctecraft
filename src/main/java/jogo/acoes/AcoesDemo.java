@@ -29,6 +29,7 @@ public class AcoesDemo {
         testarRecolha();
         testarCrafting();
         testarLoja();
+        testarPocao();
         System.out.println("\n=== TODOS OS TESTES PASSARAM ===");
     }
 
@@ -175,6 +176,60 @@ public class AcoesDemo {
             throw new IllegalStateException(e);
         }
         assert jogador.getInventory().countItem("Presa de Monstro") == 1;
+        System.out.println("  Mensagens: " + mensagens);
+    }
+
+    private static void testarPocao() {
+        System.out.println("\n--- 4. Beber pocao de vida (tecla H e E no chao) ---");
+        GameRegistry registry = new GameRegistry();
+        Player jogador = new Player();
+        GestorAcoes acoes = new GestorAcoes(jogador, new CraftingManager(), registry);
+        List<String> mensagens = new ArrayList<>();
+        acoes.adicionarOuvinte((t, d, ok) -> mensagens.add((ok ? "OK: " : "FALHOU: ") + t));
+
+        // Sem poções no inventário
+        assert !acoes.beberPocao() : "sem pocao nao pode beber";
+        assert mensagens.get(mensagens.size() - 1).startsWith("FALHOU");
+
+        // Poção já gasta no inventário é ignorada
+        HealthPotion usada = new HealthPotion(40);
+        usada.setUsed(true);
+        HealthPotion valida = new HealthPotion(50);
+        try {
+            jogador.getInventory().addItem(usada);
+            jogador.getInventory().addItem(valida);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+
+        // Com vida cheia não desperdiça a poção
+        assert !acoes.beberPocao() : "com vida cheia nao bebe a pocao";
+        assert !valida.isUsed() : "pocao nao fica gasta";
+        assert jogador.getInventory().contains(valida) : "pocao continua no inventario";
+
+        // Ferido: bebe a primeira poção por usar, cura e remove do inventário
+        jogador.setHealth(70);
+        assert acoes.beberPocao() : "ferido deve beber a pocao";
+        assert jogador.getHealth() == 100 : "cura limitada a vida maxima (70 + 50 -> 100)";
+        assert valida.isUsed() : "pocao ficou marcada como usada";
+        assert !jogador.getInventory().contains(valida) : "pocao bebida sai do inventario";
+        assert mensagens.get(mensagens.size() - 1).startsWith("OK:");
+
+        // Morto não pode beber
+        HealthPotion noChao = noChao(registry, new HealthPotion(30), 1f, 0f, 1f);
+        jogador.setHealth(0);
+        assert !acoes.beberPocaoDoChao(noChao) : "jogador morto nao bebe pocao";
+        assert registry.getAll().contains(noChao) : "pocao fica no chao";
+
+        // Beber do chão com vida cheia não desperdiça; ferido cura e sai do mundo
+        jogador.setHealth(100);
+        assert !acoes.beberPocaoDoChao(noChao) : "vida cheia nao bebe do chao";
+        assert !noChao.isUsed() && registry.getAll().contains(noChao);
+        jogador.setHealth(40);
+        assert acoes.beberPocaoDoChao(noChao) : "ferido bebe do chao";
+        assert jogador.getHealth() == 70 : "40 + 30 -> 70 HP";
+        assert !registry.getAll().contains(noChao) : "pocao bebida sai do mundo";
+        System.out.println("  Sem pocao, vida cheia, pocao ja usada, morto e beber do chao: tudo OK.");
         System.out.println("  Mensagens: " + mensagens);
     }
 

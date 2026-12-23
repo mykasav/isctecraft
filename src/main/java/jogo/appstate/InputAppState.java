@@ -29,6 +29,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     private volatile boolean nextOfferRequested;
     private volatile boolean confirmRequested;
     private volatile boolean nextBlockRequested;
+    private volatile boolean drinkPotionRequested;
     private float mouseDX, mouseDY;
     private boolean mouseCaptured = true;
 
@@ -59,8 +60,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.addMapping("NextOffer", new KeyTrigger(KeyInput.KEY_B));
         im.addMapping("Confirm", new KeyTrigger(KeyInput.KEY_F));
         im.addMapping("NextBlock", new KeyTrigger(KeyInput.KEY_Q));
+        im.addMapping("DrinkPotion", new KeyTrigger(KeyInput.KEY_H));
 
-        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame", "NextRecipe", "NextOffer", "Confirm", "NextBlock");
+        im.addListener(this, "MoveForward", "MoveBackward", "MoveLeft", "MoveRight", "Jump", "Sprint", "ToggleMouse", "Break", "ToggleShading", "Respawn", "Interact", "SkipDay", "SaveGame", "LoadGame", "NextRecipe", "NextOffer", "Confirm", "NextBlock", "DrinkPotion");
         im.addListener(this, "MouseX+", "MouseX-", "MouseY+", "MouseY-");
     }
 
@@ -85,6 +87,7 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
         im.deleteMapping("SkipDay");
         im.deleteMapping("SaveGame");
         im.deleteMapping("LoadGame");
+        im.deleteMapping("DrinkPotion");
         im.removeListener(this);
     }
 
@@ -142,6 +145,9 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
             }
             case "NextBlock" -> {
                 if (isPressed) nextBlockRequested = true;
+            }
+            case "DrinkPotion" -> {
+                if (isPressed) drinkPotionRequested = true;
             }
             case "NextOffer" -> {
                 if (isPressed) nextOfferRequested = true;
@@ -256,6 +262,13 @@ public class InputAppState extends BaseAppState implements ActionListener, Analo
     public boolean consumeNextBlockRequested() {
         boolean r = nextBlockRequested;
         nextBlockRequested = false;
+        return r;
+    }
+
+    /** @return true (uma vez) se a tecla H foi carregada: beber uma poção de vida */
+    public boolean consumeDrinkPotionRequested() {
+        boolean r = drinkPotionRequested;
+        drinkPotionRequested = false;
         return r;
     }
 
